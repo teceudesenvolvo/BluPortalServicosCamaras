@@ -17,6 +17,7 @@ import {
     LiaCommentsSolid,
     LiaEnvelopeSolid,
     LiaTvSolid,
+    LiaMicrophoneSolid,
     LiaStarSolid,
     LiaCogSolid,
     LiaBuildingSolid,
@@ -173,6 +174,7 @@ const AdminSidebar = () => {
         { title: 'PIEL', icon: <LiaUsersSolid />, path: '/admin-piel', roles: ['Admin'] },
         { title: 'Notícias do Site', icon: <LiaNewspaperSolid />, path: '/admin-noticias', roles: ['Admin'] },
         { title: 'TV Câmara', icon: <LiaTvSolid />, path: '/admin-tv-camara', roles: ['Admin'] },
+        { title: 'Rádio Web', icon: <LiaMicrophoneSolid />, path: '/admin-radio', roles: ['Admin', 'Administrador'] },
         { title: 'Controle do Sistema', icon: <LiaCogSolid />, path: '/controle-sistema', roles: ['Admin'] },
         { title: 'Gerenciar Usuários', icon: <LiaUsersCogSolid />, path: '/admin-users', roles: ['Admin'] },
         { title: 'Histórico Notificações', icon: <LiaBellSolid />, path: '/admin-notifications', roles: ['Admin'] },
@@ -212,7 +214,7 @@ const AdminSidebar = () => {
     });
     const menuGroups = [
         { title: 'Atendimento', paths: ['/admin-dashboard', '/admin/protocolo', '/admin-balcao', '/recepcao', '/admin-mensagens', '/admin-whatsapp', '/admin-ouvidoria', '/admin-esic', '/admin-procuradoria', '/admin-procon', '/admin-microempreendedor'] },
-        { title: 'Gestão institucional', paths: ['/admin/contratos', '/admin/ged', '/admin/almoxarifado', '/admin/patrimonio', '/admin/manutencao', '/admin/frotas', '/admin-relatorios', '/admin-escola-parlamento', '/admin-avaliacoes', '/admin-vereadores', '/admin-agenda-vereadores', '/admin-legislativo', '/admin-piel', '/admin-noticias', '/admin-tv-camara'] },
+        { title: 'Gestão institucional', paths: ['/admin/contratos', '/admin/ged', '/admin/almoxarifado', '/admin/patrimonio', '/admin/manutencao', '/admin/frotas', '/admin-relatorios', '/admin-escola-parlamento', '/admin-avaliacoes', '/admin-vereadores', '/admin-agenda-vereadores', '/admin-legislativo', '/admin-piel', '/admin-noticias', '/admin-tv-camara', '/admin-radio'] },
         { title: 'Sistema', paths: ['/controle-sistema', '/admin-users', '/admin-notifications', '/admin-mail', '/perfil'] },
     ].map(group => ({ ...group, items: visibleMenuItems.filter(item => group.paths.includes(item.path)) }));
 

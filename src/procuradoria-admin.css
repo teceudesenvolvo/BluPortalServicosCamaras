@@ -1,0 +1,285 @@
+.dashboard-layout .procuradoria-admin-page {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(18px, 2.5vw, 40px);
+  align-items: center;
+  gap: 0;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 4% 4%, rgba(250, 218, 233, 0.66), transparent 36%),
+    radial-gradient(ellipse at 96% 92%, rgba(232, 218, 250, 0.62), transparent 38%),
+    linear-gradient(135deg, #fff9fc 0%, #f8f5ff 48%, #fff7f3 100%);
+  border-radius: 28px;
+}
+
+[data-theme="dark"] .dashboard-layout .procuradoria-admin-page {
+  background:
+    radial-gradient(ellipse at 4% 4%, rgba(120, 55, 91, 0.22), transparent 36%),
+    radial-gradient(ellipse at 96% 92%, rgba(87, 61, 128, 0.24), transparent 38%),
+    linear-gradient(135deg, #101827 0%, #171629 52%, #201922 100%);
+}
+
+.dashboard-layout .procuradoria-admin-page > .procuradoria-admin-header,
+.dashboard-layout .procuradoria-admin-page > .service-operations-nav,
+.dashboard-layout .procuradoria-admin-page > .service-dashboard-chart,
+.dashboard-layout .procuradoria-admin-page > .service-operations-panel {
+  box-sizing: border-box;
+  width: min(100%, 1720px);
+  max-width: 1720px;
+  min-width: 0;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.dashboard-layout .procuradoria-admin-page > .procuradoria-admin-header {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 26px 30px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 22px;
+  background: linear-gradient(130deg, rgba(255, 255, 255, 0.86), rgba(237, 247, 255, 0.7));
+  box-shadow: 0 20px 48px rgba(18, 59, 100, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.procuradoria-admin-header .header-title-section {
+  min-width: 0;
+}
+
+.procuradoria-admin-header .header-title-section h1 {
+  margin: 0 0 6px;
+  color: #122845;
+  font-size: clamp(1.65rem, 2.7vw, 2.5rem);
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+
+.procuradoria-admin-header .header-title-section p {
+  margin: 0;
+  color: #5d7189;
+  font-size: 1rem;
+}
+
+.procuradoria-admin-header .header-title-section .btn-secondary {
+  min-height: 44px;
+  margin-top: 16px !important;
+  padding: 0 18px;
+  border-radius: 11px;
+}
+
+.procuradoria-admin-header .admin-balcao-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.procuradoria-admin-header .admin-action-button {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.procuradoria-admin-header .admin-header-gear-button {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+}
+
+.procuradoria-admin-page > .service-operations-nav {
+  margin-bottom: 24px;
+}
+
+.procuradoria-admin-page > .service-dashboard-chart,
+.procuradoria-admin-page > .service-operations-panel {
+  padding: clamp(20px, 2.4vw, 36px);
+  border-radius: 22px;
+}
+
+.procuradoria-admin-page :is(.btn-primary, .btn-secondary, .admin-action-button, .admin-header-gear-button) {
+  border: 1px solid rgba(170, 82, 133, 0.28);
+  border-radius: 12px;
+  background: linear-gradient(125deg, #a94f83 0%, #c3659a 54%, #8c6cbd 100%);
+  color: #fff;
+  box-shadow: 0 9px 22px rgba(139, 70, 125, 0.2);
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.procuradoria-admin-page :is(.btn-primary, .btn-secondary, .admin-action-button, .admin-header-gear-button):hover:not(:disabled) {
+  filter: saturate(1.08) brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 13px 28px rgba(139, 70, 125, 0.28);
+}
+
+.procuradoria-admin-page :is(.btn-primary, .btn-secondary, .admin-action-button, .admin-header-gear-button):focus-visible,
+.procuradoria-admin-page .service-operations-nav button:focus-visible,
+.procuradoria-admin-page .tab-button:focus-visible {
+  outline: 3px solid rgba(177, 96, 151, 0.38);
+  outline-offset: 3px;
+}
+
+.procuradoria-admin-page > .service-operations-nav {
+  border-color: rgba(188, 139, 174, 0.4);
+  background: rgba(255, 251, 254, 0.8);
+}
+
+.procuradoria-admin-page > .service-operations-nav button {
+  color: #704568;
+}
+
+.procuradoria-admin-page > .service-operations-nav button:hover,
+.procuradoria-admin-page > .service-operations-nav button.active {
+  background: linear-gradient(125deg, #a94f83 0%, #c3659a 54%, #8c6cbd 100%);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(139, 70, 125, 0.22);
+}
+
+.procuradoria-admin-dashboard .card-header {
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(56, 97, 135, 0.22);
+}
+
+.procuradoria-admin-dashboard .card-header h3 {
+  margin: 0 0 14px;
+  color: #142e4d;
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+}
+
+.procuradoria-admin-dashboard .tabs-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px !important;
+}
+
+.procuradoria-admin-dashboard .tabs-header .tab-button {
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: #785d75;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.procuradoria-admin-dashboard .tabs-header .tab-button:hover {
+  background: rgba(200, 126, 171, 0.12);
+}
+
+.procuradoria-admin-dashboard .tabs-header .tab-button.active {
+  border-color: rgba(177, 96, 151, 0.18);
+  background: linear-gradient(125deg, #a94f83, #bd6295);
+  color: #fff;
+  box-shadow: 0 7px 18px rgba(139, 70, 125, 0.18);
+}
+
+.procuradoria-admin-dashboard .chart-container,
+.procuradoria-admin-dashboard .procuradoria-status-chart {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.procuradoria-admin-dashboard .procuradoria-status-chart {
+  height: clamp(250px, 34vw, 390px);
+  padding: 12px 14px 4px;
+  border: 1px solid rgba(188, 139, 174, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(255, 249, 253, 0.64), rgba(245, 240, 255, 0.58));
+}
+
+[data-theme="dark"] .procuradoria-admin-page > .service-operations-nav {
+  border-color: rgba(204, 156, 190, 0.22);
+  background: rgba(39, 31, 48, 0.84);
+}
+
+[data-theme="dark"] .procuradoria-admin-page > .service-operations-nav button {
+  color: #e7cce0;
+}
+
+[data-theme="dark"] .procuradoria-admin-page > .service-operations-nav button.active,
+[data-theme="dark"] .procuradoria-admin-page > .service-operations-nav button:hover {
+  color: #fff;
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .card-header h3 {
+  color: #f3eaf4;
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .tabs-header .tab-button {
+  border-color: rgba(226, 190, 218, 0.16);
+  color: #f0ddeb;
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .tabs-header .tab-button:hover {
+  background: rgba(220, 142, 190, 0.2);
+  color: #fff6fc;
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .tabs-header .tab-button.active {
+  border-color: rgba(243, 192, 220, 0.4);
+  background: linear-gradient(125deg, #c46798, #9d7ac7);
+  color: #fff;
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .chart-container {
+  border-color: rgba(204, 156, 190, 0.18);
+  border-radius: 16px;
+  background: rgba(25, 24, 38, 0.46);
+}
+
+[data-theme="dark"] .procuradoria-admin-dashboard .procuradoria-status-chart {
+  border-color: rgba(213, 166, 202, 0.22);
+  background: linear-gradient(145deg, rgba(41, 32, 50, 0.76), rgba(32, 30, 48, 0.72));
+}
+
+.procuradoria-admin-page .service-operations-panel .card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 1050px) {
+  .dashboard-layout .procuradoria-admin-page > .procuradoria-admin-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+}
+
+@media (max-width: 640px) {
+  .dashboard-layout .procuradoria-admin-page {
+    padding: 16px 12px;
+  }
+
+  .dashboard-layout .procuradoria-admin-page > .procuradoria-admin-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 20px;
+    border-radius: 18px;
+  }
+
+  .procuradoria-admin-header .admin-balcao-header-actions {
+    justify-content: flex-start;
+  }
+
+  .procuradoria-admin-page > .service-dashboard-chart,
+  .procuradoria-admin-page > .service-operations-panel {
+    padding: 18px 14px;
+    border-radius: 18px;
+  }
+
+  .procuradoria-admin-dashboard .procuradoria-status-chart {
+    height: 270px;
+  }
+}

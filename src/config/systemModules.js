@@ -32,6 +32,7 @@ export const SYSTEM_MODULES = [
     { id: 'whatsapp', name: 'Chatbot WhatsApp', description: 'Mensagens automáticas, fluxos de atendimento e conversas recebidas pelo WhatsApp.', adminPaths: ['/admin-whatsapp'], userPaths: [], app: false, enabledByDefault: false },
     { id: 'noticias', name: 'Notícias', description: 'Publicação de notícias no portal e aplicativo.', adminPaths: ['/admin-noticias'], userPaths: ['/noticias'], app: true },
     { id: 'tvCamara', name: 'TV Câmara', description: 'Vídeos, transmissões e integração com YouTube.', adminPaths: ['/admin-tv-camara'], userPaths: ['/tv-camara'], app: true },
+    { id: 'radioWeb', name: 'Rádio Web', description: 'Programação, transmissão ao vivo e player da Rádio da Câmara.', adminPaths: ['/admin-radio'], userPaths: ['/radio'], app: false, enabledByDefault: false },
     { id: 'avaliacoes', name: 'Avaliações', description: 'Avaliação dos atendimentos realizados.', adminPaths: ['/admin-avaliacoes'], userPaths: ['/avaliar-atendimento'], app: true },
     { id: 'ouvidoria', name: 'Ouvidoria', description: 'Manifestações e acompanhamento da Ouvidoria.', adminPaths: ['/admin-ouvidoria'], userPaths: ['/ouvidoria'], app: true },
     { id: 'procuradoria', name: 'Procuradoria da Mulher', description: 'Solicitações, acolhimento e botão de pânico.', adminPaths: ['/admin-procuradoria'], userPaths: ['/procuradoria'], app: true },

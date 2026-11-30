@@ -5,7 +5,9 @@ const {
 } = require("firebase-functions/v2/firestore");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {onCall, onRequest, HttpsError} = require("firebase-functions/v2/https");
+const {defineSecret} = require("firebase-functions/params");
 const admin = require("firebase-admin"); // Keep admin for database operations
+const nodemailer = require("nodemailer");
 const {Logging} = require("@google-cloud/logging");
 const {SecretManagerServiceClient} = require("@google-cloud/secret-manager");
 const {
@@ -17,10 +19,12 @@ const {
   isReceptionWalkIn,
 } = require("./documentReadyAutomation");
 admin.initializeApp();
+const gmailAppPassword = defineSecret("GMAIL_APP_PASSWORD");
 Object.assign(exports, require("./videoConference"));
 Object.assign(exports, require("./administrative"));
 Object.assign(exports, require("./ouvidoria"));
 Object.assign(exports, require("./whatsappBridgeRuntime"));
+Object.assign(exports, require("./panicAlerts"));
 
 /**
  * Verifies the authenticated portal administrator and the TV Câmara flag.
@@ -1586,15 +1590,77 @@ async function invokeYoutubeTarget(functionName, source) {
 exports.sendMailOnNewRequest = onDocumentCreated(
     {
       document: "mail/{mailId}",
+      secrets: [gmailAppPassword],
+      retry: true,
     },
     async (event) => {
       const snapshot = event.data;
       if (!snapshot) return;
       const mailData = snapshot.data();
       if (mailData.emailOnly) {
+        if (mailData.templateType !== "panic-trusted-contact-app-invitation") {
+          console.log(
+              "Email transacional preservado para processamento externo:",
+              mailData.templateType || "generic",
+          );
+          return null;
+        }
+
+        const latestSnapshot = await snapshot.ref.get();
+        if (!latestSnapshot.exists) return null;
+        if (latestSnapshot.data().deliveryStatus === "sent") {
+          await snapshot.ref.delete();
+          return null;
+        }
+
+        const recipient = String(mailData.to || "").trim();
+        const invitationUserId = String(mailData.userId || "").trim();
+        const invitationConfig = invitationUserId ? await admin.firestore()
+            .collection("procuradoria-mulher-btn-panico")
+            .doc(invitationUserId)
+            .get() : null;
+        const configData = invitationConfig?.exists ? invitationConfig.data() : {};
+        const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
+        if (!invitationConfig?.exists ||
+            normalizeEmail(configData.email) !== normalizeEmail(recipient) ||
+            normalizeEmail(configData.conviteEmailSolicitado) !== normalizeEmail(recipient)) {
+          console.warn("Convite de contato de confiança ignorado: contato salvo diferente.", {
+            mailId: event.params.mailId,
+          });
+          await snapshot.ref.delete();
+          return null;
+        }
+
+        const sender = String(process.env.GMAIL_EMAIL || "").trim();
+        const password = gmailAppPassword.value();
+        const subject = String(mailData.message?.subject || "").trim();
+        const html = String(mailData.message?.html || "");
+        if (!recipient || !sender || !password || !subject || !html) {
+          throw new Error("Configuração incompleta para enviar o convite por e-mail.");
+        }
+
+        const transporter = nodemailer.createTransport({
+          host: "smtp.gmail.com",
+          port: 465,
+          secure: true,
+          auth: {user: sender, pass: password},
+        });
+        const result = await transporter.sendMail({
+          from: sender,
+          to: recipient,
+          subject,
+          html,
+          text: String(mailData.message?.text || ""),
+        });
+        await snapshot.ref.set({
+          deliveryStatus: "sent",
+          deliveredAt: admin.firestore.FieldValue.serverTimestamp(),
+          providerMessageId: result.messageId || "",
+        }, {merge: true});
+        await snapshot.ref.delete();
         console.log(
-            "Email transacional preservado para processamento externo:",
-            mailData.templateType || "generic",
+            "Convite do aplicativo enviado ao contato de confiança.",
+            {mailId: event.params.mailId},
         );
         return null;
       }

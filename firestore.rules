@@ -22,6 +22,15 @@ service cloud.firestore {
       );
     }
 
+    function isProcuradoriaManager() {
+      return request.auth != null && (
+        isConfiguredRoot()
+        || isAdminProfile()
+        || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tipo', '') == 'Procuradoria')
+      );
+    }
+
     // A gestão da Escola do Parlamento pode ser feita pelo administrador
     // global ou pelo perfil operacional específico da Escola, respeitando
     // as permissões configuradas no Controle do Sistema quando existentes.
@@ -55,6 +64,10 @@ service cloud.firestore {
       allow create, update, delete: if isConfiguredRoot() || isAdminProfile();
     }
     match /vereadores/{documentId} {
+      allow read: if true;
+      allow write: if isConfiguredRoot() || isAdminProfile();
+    }
+    match /radio-config/{documentId} {
       allow read: if true;
       allow write: if isConfiguredRoot() || isAdminProfile();
     }
@@ -289,6 +302,14 @@ service cloud.firestore {
     }
     match /procuradoria-mulher-btn-panico/{documentId} {
       allow read, write: if request.auth != null;
+    }
+    match /panic-alerts/{alertId} {
+      allow get, list: if isProcuradoriaManager();
+      allow create, delete: if false;
+      allow update: if isProcuradoriaManager()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'acknowledgedBy', 'resolvedAt'])
+        && request.resource.data.status in ['Novo', 'Em atendimento', 'Resolvido'];
     }
     // Coleções operacionais legadas ainda utilizadas por telas administrativas.
     match /procon-consumidores/{documentId} { allow read, write: if request.auth != null; }

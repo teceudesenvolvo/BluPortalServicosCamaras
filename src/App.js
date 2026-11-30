@@ -77,6 +77,8 @@ import AdminWhatsApp from './pages/pagesAdmin/AdminWhatsApp';
 import RecepcaoAtendimento from './pages/pagesAdmin/RecepcaoAtendimento';
 import PainelAtendimento from './pages/pagesAdmin/PainelAtendimento';
 import AdminTvCamara from './pages/pagesAdmin/AdminTvCamara';
+import RadioWeb from './pages/pagesUser/RadioWeb';
+import AdminRadioWeb from './pages/pagesAdmin/AdminRadioWeb';
 import AdminMicroempreendedor from './pages/pagesAdmin/AdminMicroempreendedor';
 import AdminAvaliacoes from './pages/pagesAdmin/AdminAvaliacoes';
 import AdminDashboard from './pages/pagesAdmin/AdminDashboard';
@@ -159,6 +161,7 @@ function App() {
           <Route path="/vereadores/nova" element={<ModuleRoute surface="portal"><NovaSolicitacaoVereador /></ModuleRoute>} />
           <Route path="/piel" element={<ModuleRoute surface="portal"><Piel /></ModuleRoute>} />
           <Route path="/tv-camara" element={<ModuleRoute surface="portal"><TvCamara /></ModuleRoute>} />
+          <Route path="/radio" element={<ModuleRoute surface="portal"><RadioWeb /></ModuleRoute>} />
           <Route path="/noticias" element={<ModuleRoute surface="portal"><NoticiasPortal /></ModuleRoute>} />
           <Route path="/escola-parlamento" element={<ModuleRoute surface="portal"><EscolaParlamento /></ModuleRoute>} />
           <Route path="/escola-parlamento/meus-cursos" element={<ModuleRoute surface="portal"><MeusCursosEscola /></ModuleRoute>} />
@@ -219,6 +222,7 @@ function App() {
           <Route path="/admin-mensagens" element={<ModuleRoute surface="admin"><AdminMensagens /></ModuleRoute>} />
           <Route path="/admin-whatsapp" element={<ModuleRoute surface="admin"><AdminWhatsApp /></ModuleRoute>} />
           <Route path="/admin-tv-camara" element={<ModuleRoute surface="admin"><AdminTvCamara /></ModuleRoute>} />
+          <Route path="/admin-radio" element={<ModuleRoute surface="admin"><AdminRadioWeb /></ModuleRoute>} />
           <Route path="/admin-microempreendedor" element={<ModuleRoute surface="admin"><AdminMicroempreendedor /></ModuleRoute>} />
           <Route path="/admin-avaliacoes" element={<ModuleRoute surface="admin"><AdminAvaliacoes /></ModuleRoute>} />
           <Route path="/admin-escola-parlamento" element={<ModuleRoute surface="admin"><AdminEscolaParlamento /></ModuleRoute>} />

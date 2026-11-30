@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/FirebaseAuthContext';
 import { firestore } from "../../services/firebaseApi.js";
 import Sidebar from '../../components/Sidebar';
-import { collection, query, where, onSnapshot, doc, getDoc } from "../../services/firebaseApi.js";
+import { callFirebaseFunction, collection, query, where, onSnapshot, doc, getDoc } from "../../services/firebaseApi.js";
 import { SectorAppointment } from '../../components/SectorScheduling';
 
 // Ícones
@@ -61,43 +61,64 @@ const Procuradoria = () => {
     const [error, setError] = useState('');
     const [loggedInUserData, setLoggedInUserData] = useState(null);
     const [selectedSolicitacao, setSelectedSolicitacao] = useState(null);
+    const [panicSubmitting, setPanicSubmitting] = useState(false);
 
     const handlePanicClick = async () => {
+        if (panicSubmitting || !currentUser) return;
         if (!window.confirm("Tem certeza que deseja acionar o botão de pânico? Uma mensagem de ajuda será preparada para envio.")) {
             return;
         }
 
-        // 1. Buscar o contato de emergência
-        const configRef = doc(firestore, 'procuradoria-mulher-btn-panico', currentUser.uid);
-        const snapshot = await getDoc(configRef);
-        const data = snapshot.exists() ? snapshot.data() : null;
-
-        if (!data || !data.telefone) {
-            alert("Você precisa configurar um telefone de confiança primeiro. Vá para 'Configurar Botão de Pânico'.");
-            navigate('/procuradoria/panico-config');
-            return;
-        }
-        const telefoneContato = data.telefone;
-
-        // 2. Obter a localização
-        if (!navigator.geolocation) {
-            alert("Geolocalização não é suportada pelo seu navegador.");
-            return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const { latitude, longitude } = position.coords;
-                const mapsLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
-                const mensagem = `SOCORRO! Preciso de ajuda urgente. Minha localização aproximada é: ${mapsLink}`;
-                
-                // 3. Abrir o app de SMS
-                window.location.href = `sms:${telefoneContato}?body=${encodeURIComponent(mensagem)}`;
-            },
-            () => {
-                alert("Não foi possível obter sua localização. Verifique as permissões do navegador.");
+        setPanicSubmitting(true);
+        try {
+            let data = null;
+            try {
+                const configRef = doc(firestore, 'procuradoria-mulher-btn-panico', currentUser.uid);
+                const snapshot = await getDoc(configRef);
+                data = snapshot.exists() ? snapshot.data() : null;
+            } catch (configError) {
+                console.error('Não foi possível ler o telefone de confiança:', configError);
             }
-        );
+
+            const position = navigator.geolocation ? await new Promise(resolve => {
+                navigator.geolocation.getCurrentPosition(
+                    result => resolve(result.coords),
+                    () => resolve(null),
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+                );
+            }) : null;
+            const latitude = position?.latitude ?? null;
+            const longitude = position?.longitude ?? null;
+            const mapsLink = position ? `https://www.google.com/maps?q=${latitude},${longitude}` : '';
+
+            let alertRegistered = false;
+            try {
+                await callFirebaseFunction('createPanicAlert', { latitude, longitude });
+                alertRegistered = true;
+            } catch (registrationError) {
+                console.error('Falha ao registrar alerta no painel:', registrationError);
+            }
+
+            if (!data?.telefone) {
+                alert(alertRegistered
+                    ? 'Alerta registrado e equipe da Procuradoria notificada. Para também avisar seu contato de confiança por SMS, configure um telefone na opção “Configurar Pânico”.'
+                    : 'Não foi possível registrar o alerta. Acione diretamente o serviço de emergência.');
+                if (!alertRegistered) return;
+                return;
+            }
+
+            const locationText = mapsLink ? ` Minha localização aproximada é: ${mapsLink}` : '';
+            const mensagem = `SOCORRO! Preciso de ajuda urgente.${locationText}`;
+            alert(alertRegistered
+                ? 'Alerta registrado e equipe da Procuradoria notificada. Agora será aberta a mensagem para seu contato de confiança. Toque em enviar no aplicativo de SMS.'
+                : 'Não foi possível registrar o alerta no painel. A mensagem para seu contato será aberta; toque em enviar e tente avisar a Procuradoria por outro meio.');
+            window.location.href = `sms:${data.telefone}?body=${encodeURIComponent(mensagem)}`;
+        } catch (panicError) {
+            console.error('Falha ao registrar alerta de pânico:', panicError);
+            alert('Não foi possível registrar o alerta no painel. Tente novamente ou acione diretamente o serviço de emergência.');
+        } finally {
+            setPanicSubmitting(false);
+        }
     };
 
     useEffect(() => {
@@ -187,7 +208,7 @@ const Procuradoria = () => {
                                     <LiaShieldAltSolid size={18} style={{ marginRight: '8px' }} />
                                     Configurar Pânico
                                 </button>
-                                <button className="btn-danger" onClick={handlePanicClick}>
+                                <button className="btn-danger" onClick={handlePanicClick} disabled={panicSubmitting}>
                                     <LiaExclamationTriangleSolid size={18} style={{ marginRight: '8px' }} />
                                     Botão de Pânico
                                 </button>

@@ -1,0 +1,115 @@
+.radio-web-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+  margin: 0 auto;
+  gap: 20px;
+  padding: clamp(18px, 3vw, 42px);
+}
+
+/* O dashboard já reserva a faixa da sidebar via margin-left. A largura de
+   100% + centralização fazia o main ultrapassar a área flexível disponível. */
+.dashboard-content.radio-web-page {
+  width: auto;
+  max-width: none;
+  flex: 1 1 0;
+  margin: 0 0 0 104px;
+  padding: 30px;
+  align-self: stretch;
+}
+
+.dashboard-content.radio-web-page > :is(.radio-web-header, .radio-player-card, .radio-schedule-card, .radio-admin-card, .radio-tabs) {
+  width: min(95%, 1720px);
+  max-width: 1720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.radio-tabs { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px; border: 1px solid rgba(106,160,188,.25); border-radius: 16px; background: rgba(255,255,255,.68); }
+.radio-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 11px; background: transparent; color: #45647a; font: inherit; font-weight: 750; cursor: pointer; }
+.radio-tabs button[aria-selected="true"] { background: linear-gradient(120deg,#087b93,#12a3ac); color: #fff; box-shadow: 0 8px 18px rgba(8,123,147,.18); }
+[data-theme="dark"] .radio-tabs { border-color: rgba(135,177,199,.2); background: rgba(18,48,70,.75); }
+[data-theme="dark"] .radio-tabs button { color: #c3d7e2; }
+[data-theme="dark"] .radio-tabs button[aria-selected="true"] { color: #fff; }
+
+.radio-web-header {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 24px 28px;
+  border: 1px solid rgba(106, 160, 188, .25);
+  border-radius: 20px;
+  background: linear-gradient(130deg, rgba(255,255,255,.92), rgba(231,247,250,.86));
+  box-shadow: 0 14px 36px rgba(15, 67, 91, .09);
+}
+
+.radio-web-header h1 { margin: 8px 0 4px; color: #14334d; font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.035em; }
+.radio-web-header p { margin: 0; color: #5b7487; }
+.radio-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #087d94; font-size: .76rem; font-weight: 800; letter-spacing: .14em; }
+.radio-eyebrow svg { width: 18px; height: 18px; }
+.radio-player-card, .radio-schedule-card, .radio-admin-card { box-sizing: border-box; width: 100%; min-width: 0; padding: clamp(22px, 3vw, 38px); border: 1px solid rgba(115, 164, 190, .25); border-radius: 22px; background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(238,248,252,.9)); box-shadow: 0 16px 40px rgba(15,67,91,.08); }
+.radio-player-card { display: grid; grid-template-columns: minmax(0,1fr) minmax(250px,.8fr); align-items: center; gap: 28px; background: radial-gradient(ellipse at 95% 5%, rgba(74,190,199,.16), transparent 38%), linear-gradient(140deg,#fff,#eef9fb); }
+.radio-player-copy { min-width: 0; }
+.radio-live-badge { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 999px; background: #e8edf1; color: #637484; font-size: .72rem; font-weight: 800; letter-spacing: .08em; }
+.radio-live-badge.is-live { background: #ffe8ee; color: #c03558; }
+.radio-player-copy h2 { margin: 18px 0 6px; color: #15334b; font-size: clamp(1.5rem, 3vw, 2.15rem); overflow-wrap: anywhere; }
+.radio-player-copy p { margin: 0 0 10px; color: #5d7589; }
+.radio-player-copy small { color: #75889a; }
+.radio-audio { width: 100%; accent-color: #087d94; }
+.radio-stream-placeholder { display: flex; align-items: center; gap: 12px; padding: 18px; border-radius: 14px; background: rgba(215,237,243,.75); color: #567488; }
+.radio-stream-placeholder svg { flex: 0 0 auto; color: #087d94; }
+.radio-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.radio-section-heading h2 { margin: 5px 0 0; color: #163550; font-size: clamp(1.35rem, 2.3vw, 1.8rem); }
+.radio-section-heading p { margin: 7px 0 0; color: #627a8e; }
+.radio-section-heading > span { color: #6e8394; font-size: .88rem; }
+.radio-schedule-list { display: grid; gap: 10px; }
+.radio-schedule-list article, .radio-admin-schedule article { display: grid; grid-template-columns: 150px minmax(0,1fr) minmax(140px,.55fr); align-items: center; gap: 18px; min-width: 0; padding: 16px 18px; border: 1px solid rgba(123,169,190,.2); border-radius: 14px; background: rgba(255,255,255,.7); }
+.radio-time { color: #087d94; font-weight: 800; white-space: nowrap; }
+.radio-time span { color: #a1b0bb; }
+.radio-program-info { display: grid; gap: 4px; min-width: 0; }
+.radio-program-info strong { color: #203f57; overflow-wrap: anywhere; }
+.radio-program-info span, .radio-days { color: #718599; font-size: .9rem; }
+.radio-days { text-align: right; }
+.radio-empty, .radio-admin-schedule > p { padding: 18px; color: #718599; text-align: center; }
+.radio-admin-page { max-width: 1600px; }
+.radio-admin-card { display: grid; gap: 20px; }
+.radio-admin-card .radio-section-heading { margin: 0; }
+.radio-config-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.radio-config-grid label, .radio-program-form > label, .radio-time-fields label { display: grid; gap: 8px; min-width: 0; color: #29445c; font-size: .92rem; font-weight: 700; }
+.radio-config-grid input, .radio-program-form input:not([type=checkbox]) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; padding: 10px 13px; border: 1px solid #cadce7; border-radius: 10px; background: #fff; color: #17374f; font: inherit; }
+.radio-obs-guide { padding: 17px 19px; border: 1px solid rgba(50,144,157,.22); border-radius: 13px; background: rgba(226,246,247,.7); color: #32586c; }
+.radio-obs-guide p { margin: 7px 0 0; line-height: 1.55; }
+.radio-primary-button, .radio-secondary-button { display: inline-flex; justify-self: start; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 18px; border: 0; border-radius: 11px; background: linear-gradient(120deg,#087b93,#12a3ac); color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
+.radio-secondary-button { background: #e5f3f6; color: #087387; border: 1px solid #b9dce3; }
+.radio-primary-button:disabled { opacity: .65; cursor: wait; }
+.radio-feedback { margin: 0; padding: 12px 14px; border-radius: 10px; }
+.radio-feedback.success { background: #e5f5eb; color: #286b42; }
+.radio-feedback.error { background: #fff0ef; color: #9b3b36; }
+.radio-program-form { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(190px,.7fr); align-items: end; gap: 16px; padding: 18px; border: 1px solid rgba(123,169,190,.22); border-radius: 15px; background: rgba(249,253,255,.72); }
+.radio-program-form fieldset { min-width: 0; grid-column: 1 / -1; margin: 0; padding: 0; border: 0; }
+.radio-program-form legend { margin-bottom: 9px; color: #29445c; font-size: .92rem; font-weight: 700; }
+.radio-time-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.radio-day-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-day-picker label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border: 1px solid #cbdde7; border-radius: 999px; background: #fff; color: #587084; cursor: pointer; }
+.radio-day-picker label.selected { border-color: #73bac4; background: #e7f6f6; color: #087387; }
+.radio-admin-schedule { display: grid; gap: 9px; }
+.radio-admin-schedule article { grid-template-columns: minmax(0,1fr) 42px; }
+.radio-admin-schedule article div { display: grid; gap: 5px; min-width: 0; }
+.radio-admin-schedule article strong { color: #21405a; }
+.radio-admin-schedule article span { color: #72879a; font-size: .9rem; }
+.radio-admin-schedule article button { width: 40px; height: 40px; border: 1px solid #f0cdd4; border-radius: 10px; background: #fff5f6; color: #b54d62; cursor: pointer; }
+[data-theme="dark"] .radio-web-page .radio-web-header, [data-theme="dark"] .radio-web-page .radio-player-card, [data-theme="dark"] .radio-web-page .radio-schedule-card, [data-theme="dark"] .radio-web-page .radio-admin-card { border-color: rgba(135,177,199,.22); background: linear-gradient(145deg,rgba(18,48,70,.96),rgba(14,38,58,.96)); }
+[data-theme="dark"] .radio-web-page :is(.radio-web-header h1,.radio-player-copy h2,.radio-section-heading h2,.radio-program-info strong,.radio-admin-schedule article strong) { color: #eff8fc; }
+[data-theme="dark"] .radio-web-page :is(.radio-web-header p,.radio-player-copy p,.radio-player-copy small,.radio-section-heading p,.radio-section-heading > span,.radio-program-info span,.radio-days,.radio-schedule-list article,.radio-admin-schedule article span) { color: #b7cbd7; }
+[data-theme="dark"] .radio-web-page .radio-program-form { border-color: rgba(135,177,199,.2); background: rgba(11,34,53,.68); }
+[data-theme="dark"] .radio-web-page .radio-config-grid label, [data-theme="dark"] .radio-web-page .radio-program-form legend, [data-theme="dark"] .radio-web-page .radio-program-form > label, [data-theme="dark"] .radio-web-page .radio-time-fields label { color: #dceaf1; }
+[data-theme="dark"] .radio-web-page .radio-config-grid input, [data-theme="dark"] .radio-web-page .radio-program-form input:not([type=checkbox]) { border-color: #416279; background: #102f49; color: #eff8fc; }
+[data-theme="dark"] .radio-web-page .radio-schedule-list article, [data-theme="dark"] .radio-web-page .radio-admin-schedule article { border-color: rgba(135,177,199,.18); background: rgba(10,34,53,.56); }
+[data-theme="dark"] .radio-web-page .radio-obs-guide { border-color: rgba(85,177,188,.2); background: rgba(9,70,79,.35); color: #c6e7ea; }
+@media(max-width:768px) {
+  .dashboard-content.radio-web-page { width: 100%; margin: 0; padding: 76px 14px 24px; flex: none; }
+  .dashboard-content.radio-web-page > :is(.radio-web-header, .radio-player-card, .radio-schedule-card, .radio-admin-card, .radio-tabs) { width: 100%; }
+}
+
+@media(max-width:760px) { .radio-player-card { grid-template-columns: 1fr; gap: 20px; }.radio-config-grid { grid-template-columns: 1fr; }.radio-program-form { grid-template-columns: 1fr; }.radio-program-form fieldset { grid-column:auto; }.radio-schedule-list article { grid-template-columns: 1fr; gap: 7px; }.radio-days { text-align:left; }.radio-section-heading { align-items:flex-start; flex-direction:column; } }

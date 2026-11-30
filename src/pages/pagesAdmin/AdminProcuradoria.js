@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-    collection, query, getDocs, getDoc, 
-    doc, updateDoc, addDoc, serverTimestamp, limit
+    collection, query, getDocs, getDoc, onSnapshot,
+    doc, updateDoc, addDoc, serverTimestamp, limit, orderBy
 } from "../../services/firebaseApi.js";
 import Chart from 'chart.js/auto';
 import { onAuthStateChanged } from "../../services/firebaseApi.js";
@@ -11,9 +11,11 @@ import config from '../../config';
 import AdminSidebar from '../../components/AdminSidebar';
 import QueueManagerModal from '../../components/QueueManagerModal';
 import { uploadFileToStorage } from '../../utils/firebaseStorageUtils';
-import { LiaTimesSolid, LiaUploadSolid, LiaPaperPlane, LiaUsersCogSolid, LiaCogSolid } from "react-icons/lia";
+import { LiaTimesSolid, LiaUploadSolid, LiaPaperPlane, LiaUsersCogSolid, LiaCogSolid, LiaExclamationTriangleSolid } from "react-icons/lia";
 import { SectorAvailabilityModal } from '../../components/SectorScheduling';
-import ServiceOperationsNav from '../../components/ServiceOperationsNav';
+import ServiceOperationsNav, { SERVICE_OPERATION_TABS as ServiceOperationsNavItems } from '../../components/ServiceOperationsNav';
+import '../../procuradoria-admin.css';
+import { useTheme } from '../../contexts/ThemeContext';
 
 // Modal Component
 const SolicitacaoModal = ({ solicitacao, onClose, onStatusChange, onSendMessage, onFileUpload }) => {
@@ -147,12 +149,14 @@ const SolicitacaoModal = ({ solicitacao, onClose, onStatusChange, onSendMessage,
 // Main Dashboard Component
 const AdminProcuradoriaDashboard = () => {
     const navigate = useNavigate();
+    const { theme } = useTheme();
     const chartRef = useRef(null);
     const chartInstance = useRef(null);
 
     const [isAuthReady, setIsAuthReady] = useState(false);
     const [loading, setLoading] = useState(true);
     const [solicitacoes, setSolicitacoes] = useState([]);
+    const [panicAlerts, setPanicAlerts] = useState([]);
     const [currentTab, setCurrentTab] = useState('Todas');
     const [statusCounts, setStatusCounts] = useState({});
     const [selectedSolicitacao, setSelectedSolicitacao] = useState(null);
@@ -206,6 +210,20 @@ const AdminProcuradoriaDashboard = () => {
     }, [isAuthReady, fetchSolicitacoes]);
 
     useEffect(() => {
+        if (!isAuthReady) return undefined;
+        const alertsQuery = query(
+            collection(firestore, 'panic-alerts'),
+            orderBy('createdAt', 'desc'),
+            limit(100)
+        );
+        return onSnapshot(alertsQuery, snapshot => {
+            setPanicAlerts(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+        }, panicError => {
+            console.error('Erro ao acompanhar alertas de pânico:', panicError);
+        });
+    }, [isAuthReady]);
+
+    useEffect(() => {
         if (!chartRef.current || Object.keys(statusCounts).length === 0) return;
 
         if (chartInstance.current) chartInstance.current.destroy();
@@ -218,7 +236,11 @@ const AdminProcuradoriaDashboard = () => {
                 datasets: [{
                     label: 'Total de Atendimentos',
                     data: Object.values(statusCounts),
-                    backgroundColor: ['#FFC107', '#2196F3', '#FF9800', '#4CAF50', '#9E9E9E'],
+                    backgroundColor: theme === 'dark'
+                        ? ['#f08fbd', '#d986c3', '#c5a0ed', '#f0a394', '#d9b8e9']
+                        : ['#d77aa7', '#b867a1', '#a17abc', '#d99584', '#bdabc9'],
+                    borderRadius: 8,
+                    maxBarThickness: 76,
                 }]
             },
             options: {
@@ -226,13 +248,29 @@ const AdminProcuradoriaDashboard = () => {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
-                    title: { display: true, text: 'Atendimentos por Status', font: { size: 16, weight: '600' } }
+                    title: {
+                        display: true,
+                        text: 'Atendimentos por Status',
+                        color: theme === 'dark' ? '#f3eaf4' : '#514457',
+                        font: { size: 16, weight: '600' }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: theme === 'dark' ? 'rgba(221, 179, 210, 0.12)' : 'rgba(145, 103, 137, 0.12)' },
+                        ticks: { color: theme === 'dark' ? '#dfc7dd' : '#735f76' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: theme === 'dark' ? 'rgba(221, 179, 210, 0.14)' : 'rgba(145, 103, 137, 0.14)' },
+                        ticks: { color: theme === 'dark' ? '#dfc7dd' : '#735f76', precision: 0 }
+                    }
                 }
             }
         });
 
         return () => { if (chartInstance.current) chartInstance.current.destroy(); };
-    }, [statusCounts]);
+    }, [statusCounts, theme]);
 
     const filteredSolicitacoes = solicitacoes.filter(item => {
         const matchesTab = currentTab === 'Todas' || item.status === currentTab;
@@ -312,6 +350,21 @@ const AdminProcuradoriaDashboard = () => {
         alert('Mensagem enviada!');
     };
 
+    const handlePanicAlertStatus = async (alertId, status) => {
+        try {
+            await updateDoc(doc(firestore, 'panic-alerts', alertId), {
+                status,
+                updatedAt: serverTimestamp(),
+                ...(status === 'Em atendimento' ? { acknowledgedBy: auth.currentUser?.uid || '' } : {}),
+                ...(status === 'Resolvido' ? { resolvedAt: serverTimestamp() } : {})
+            });
+            setPanicAlerts(current => current.map(item => item.id === alertId ? { ...item, status } : item));
+        } catch (error) {
+            console.error('Erro ao atualizar alerta de pânico:', error);
+            alert('Não foi possível atualizar o status do alerta. Tente novamente.');
+        }
+    };
+
     const handleAdminFileUpload = async (id, file) => {
         if (!file) return;
         try {
@@ -346,8 +399,8 @@ const AdminProcuradoriaDashboard = () => {
     return (
         <div className="dashboard-layout">
             <AdminSidebar />
-            <div className="dashboard-content" style={{ padding: '40px' }}>
-                <header className="page-header-container">
+            <main className="dashboard-content procuradoria-admin-page">
+                <header className="page-header-container procuradoria-admin-header">
                     <div className="header-title-section">
                         <h1>Admin Procuradoria da Mulher</h1>
                         <p>Visão geral dos atendimentos</p>
@@ -361,20 +414,21 @@ const AdminProcuradoriaDashboard = () => {
                         </button>
                         <button type="button" onClick={() => setShowAvailability(true)} className="admin-header-gear-button" aria-label="Configurar horários" title="Configurar horários"><LiaCogSolid size={24} /></button>
                     </div>
-                    <div className="user-profile">
-                        <div className="user-text">
-                            <p className="user-name-display">{auth.currentUser?.email || 'Admin'}</p>
-                            <p className="user-type-display">Administrador</p>
-                        </div>
-                        <div className="user-avatar"></div>
-                    </div>
                 </header>
                 {showQueueManager && <QueueManagerModal lockedService="Procuradoria da Mulher" onClose={() => setShowQueueManager(false)} />}
                 {showAvailability && <SectorAvailabilityModal configCollection="procuradoria-config" sectorLabel="Procuradoria da Mulher" onClose={() => setShowAvailability(false)} />}
 
-                <ServiceOperationsNav active={operationView} onChange={setOperationView} serviceName="Procuradoria da Mulher" />
+                <ServiceOperationsNav
+                    active={operationView}
+                    onChange={setOperationView}
+                    serviceName="Procuradoria da Mulher"
+                    items={[
+                        ...ServiceOperationsNavItems,
+                        { id: 'panic-alerts', label: `Alertas de pânico${panicAlerts.filter(item => item.status === 'Novo').length ? ` (${panicAlerts.filter(item => item.status === 'Novo').length})` : ''}`, icon: LiaExclamationTriangleSolid }
+                    ]}
+                />
 
-                {operationView === 'dashboard' && <section className="data-card service-dashboard-chart">
+                {operationView === 'dashboard' && <section className="data-card service-dashboard-chart procuradoria-admin-dashboard">
                         <div className="card-header"><h3>Atividades Recentes</h3></div>
                         <div className="tabs-header" style={{ marginBottom: '20px' }}>
                             {statusTabs.map(tab => (
@@ -384,7 +438,7 @@ const AdminProcuradoriaDashboard = () => {
                             ))}
                         </div>
                         <div className="chart-container">
-                            <div style={{ height: '350px', width: '100%' }}>
+                            <div className="procuradoria-status-chart">
                                 {loading ? <p>Carregando...</p> : <canvas ref={chartRef}></canvas>}
                             </div>
                         </div>
@@ -393,6 +447,7 @@ const AdminProcuradoriaDashboard = () => {
                 {operationView === 'requests' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Solicitações e acolhimentos</h2><p>Abra o registro para acolher, encaminhar, responder ou registrar documentos.</p></div></div><ul className="data-list">{filteredSolicitacoes.map(item => <li key={item.id} className="data-list-item" onClick={() => handleOpenModal(item)}><div className="item-main-info"><strong>{item.dadosSolicitacao?.assunto || 'Atendimento reservado'}</strong><span>{item.protocolo || item.id} · {item.dadosSolicitacao?.tipoAtendimento || 'Acolhimento'}</span></div><div className="item-status"><span className={`status-badge status-${item.status?.toLowerCase().replace(/\s/g, '-') || 'pending'}`}>{item.status || 'Pendente'}</span></div></li>)}</ul>{!filteredSolicitacoes.length && <p>Nenhum atendimento encontrado.</p>}</section>}
                 {operationView === 'appointments' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Agendamentos protegidos</h2><p>Controle os horários de acolhimento e confirme somente atendimentos autorizados.</p></div><button className="btn-primary" onClick={() => setShowAvailability(true)}>Configurar horários</button></div><ul className="data-list">{solicitacoes.filter(item => ['Agendamento Liberado', 'Agendado'].includes(item.status)).map(item => <li key={item.id} className="data-list-item" onClick={() => handleOpenModal(item)}><div className="item-main-info"><strong>{item.dadosSolicitacao?.assunto || 'Atendimento reservado'}</strong><span>{item.appointmentDate || 'Data pendente'} {item.appointmentTime || ''}</span></div><div className="item-status"><span className="status-badge status-in-progress">{item.status}</span></div></li>)}</ul></section>}
                 {operationView === 'queue' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Fila e guichês</h2><p>Atendimentos sensíveis devem ser chamados de forma discreta e por equipe autorizada.</p></div><button className="btn-primary" onClick={() => setShowQueueManager(true)}>Abrir fila protegida</button></div></section>}
+                {operationView === 'panic-alerts' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Chamados do botão de pânico</h2><p>Alertas confidenciais visíveis somente à equipe da Procuradoria e aos administradores. A lista é atualizada automaticamente.</p></div></div><ul className="data-list">{panicAlerts.map(item => { const created = item.createdAt?.toDate ? item.createdAt.toDate() : item.createdAt ? new Date(item.createdAt) : null; return <li key={item.id} className="data-list-item" style={{ alignItems: 'flex-start', gap: '16px' }}><div className="item-main-info"><strong>{item.nome || 'Usuário do aplicativo'} · {item.telefone || item.email || 'Contato não informado'}</strong><span>{created && !Number.isNaN(created.getTime()) ? created.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Data não disponível'} · {item.status || 'Novo'}</span>{item.mapsUrl && <a href={item.mapsUrl} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}>Abrir localização</a>}</div><div className="item-status" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{item.status === 'Novo' && <button className="btn-secondary" onClick={() => handlePanicAlertStatus(item.id, 'Em atendimento')}>Assumir</button>}{item.status !== 'Resolvido' && <button className="btn-primary" onClick={() => handlePanicAlertStatus(item.id, 'Resolvido')}>Marcar resolvido</button>}</div></li>; })}</ul>{!panicAlerts.length && <p>Nenhum alerta de pânico registrado.</p>}</section>}
                 {operationView === 'reports' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Indicadores protegidos</h2><p>Use somente dados agregados; não exponha a identidade de solicitantes em relatórios.</p></div></div><div className="ouv-summary">{Object.entries(statusCounts).filter(([, total]) => total > 0).map(([status, total]) => <article key={status}><span>{status}</span><strong>{total}</strong></article>)}</div></section>}
                 {operationView === 'settings' && <section className="data-card service-operations-panel"><div className="card-header"><div><h2>Configurações</h2><p>Publique horários e organize o fluxo de acolhimento.</p></div></div><div className="form-actions"><button className="btn-primary" onClick={() => setShowAvailability(true)}>Horários de atendimento</button><button className="btn-secondary" onClick={() => setShowQueueManager(true)}>Guichês e fila</button></div></section>}
 
@@ -403,7 +458,7 @@ const AdminProcuradoriaDashboard = () => {
                     onSendMessage={handleSendMessage}
                     onFileUpload={handleAdminFileUpload}
                 />
-            </div>
+            </main>
         </div>
     );
 };
