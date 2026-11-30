@@ -178,7 +178,7 @@ function App() {
           <Route path="/admin/protocolo" element={<ModuleRoute surface="admin"><ProcessProtocol admin /></ModuleRoute>} />
           <Route path="/admin/protocolo/novo" element={<ModuleRoute surface="admin"><ProcessProtocol admin /></ModuleRoute>} />
           <Route path="/admin/protocolo/*" element={<ModuleRoute surface="admin"><ProtocolWorkspacePage /></ModuleRoute>} />
-          <Route path="/admin/protocolo/processo/:processId" element={<ModuleRoute surface="admin"><ProcessProtocol admin /></ModuleRoute>} />
+          <Route path="/admin/protocolo/processo/:processId" element={<ModuleRoute surface="admin"><ProtocolWorkspacePage /></ModuleRoute>} />
           {/* Rotas estáticas precisam existir para que "novo" não seja
               interpretado como um contractId pela rota dinâmica. */}
           <Route path="/admin/contratos/novo" element={<ModuleRoute surface="admin"><ContractsModulePage /></ModuleRoute>} />
