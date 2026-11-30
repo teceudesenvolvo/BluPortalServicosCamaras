@@ -32,6 +32,38 @@
 [data-theme="dark"] .radio-tabs { border-color: rgba(135,177,199,.2); background: rgba(18,48,70,.75); }
 [data-theme="dark"] .radio-tabs button { color: #c3d7e2; }
 [data-theme="dark"] .radio-tabs button[aria-selected="true"] { color: #fff; }
+.radio-install-guide { align-content: start; }
+.radio-install-grid { display: grid; gap: 12px; }
+.radio-install-grid article { display: grid; grid-template-columns: 42px minmax(0,1fr); gap: 14px; padding: 17px; border: 1px solid rgba(123,169,190,.22); border-radius: 14px; background: rgba(249,253,255,.7); }
+.radio-install-grid article > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #e3f4f5; color: #087d94; font-weight: 850; }
+.radio-install-grid h3 { margin: 0 0 6px; color: #21405a; font-size: 1rem; }
+.radio-install-grid p { margin: 5px 0 0; color: #627a8e; line-height: 1.55; }
+.radio-install-grid pre { overflow-x: auto; margin: 12px 0; padding: 14px 16px; border-radius: 11px; background: #102b40; color: #e5f6fb; font-size: .83rem; line-height: 1.6; }
+.radio-guide-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.radio-guide-links a { padding: 9px 13px; border: 1px solid #b9dce3; border-radius: 999px; background: #e8f6f7; color: #087387; font-weight: 700; text-decoration: none; }
+.radio-help-button { margin-top: 12px; }
+.radio-modal-backdrop { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 22px; background: rgba(6,24,39,.68); backdrop-filter: blur(5px); }
+.radio-obs-modal { position: relative; box-sizing: border-box; width: min(100%, 850px); max-height: min(88vh, 900px); overflow-y: auto; padding: clamp(22px, 4vw, 38px); border: 1px solid rgba(115,164,190,.3); border-radius: 22px; background: linear-gradient(145deg,#fff,#eef8fc); color: #29445c; box-shadow: 0 28px 90px rgba(0,20,45,.35); }
+.radio-obs-modal h2 { margin: 10px 42px 8px 0; color: #14334d; font-size: clamp(1.4rem,3vw,1.9rem); }
+.radio-modal-close { position: sticky; top: 0; float: right; margin: -8px -8px 0 12px; width: 40px; height: 40px; border: 1px solid #cbdde7; border-radius: 50%; background: #fff; color: #29445c; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.radio-modal-intro { color: #5d7589; line-height: 1.6; }
+.radio-obs-steps { display: grid; gap: 12px; padding-left: 28px; }
+.radio-obs-steps li { padding-left: 5px; color: #087d94; }
+.radio-obs-steps li strong, .radio-obs-steps li span { display: block; }
+.radio-obs-steps li strong { margin-bottom: 4px; color: #21405a; }
+.radio-obs-steps li span { color: #627a8e; line-height: 1.55; }
+.radio-obs-modal-note { margin: 18px 0; padding: 16px; border: 1px solid rgba(50,144,157,.22); border-radius: 13px; background: rgba(226,246,247,.72); color: #32586c; }
+.radio-obs-modal-note p { margin: 6px 0 0; line-height: 1.55; }
+[data-theme="dark"] .radio-install-grid article { border-color: rgba(135,177,199,.18); background: rgba(10,34,53,.56); }
+[data-theme="dark"] .radio-install-grid h3 { color: #eff8fc; }
+[data-theme="dark"] .radio-install-grid p { color: #b7cbd7; }
+[data-theme="dark"] .radio-install-grid article > span { background: rgba(18,105,119,.4); color: #a5e4e8; }
+[data-theme="dark"] .radio-guide-links a { border-color: #416279; background: #102f49; color: #a5e4e8; }
+[data-theme="dark"] .radio-obs-modal { border-color: rgba(135,177,199,.25); background: linear-gradient(145deg,#123046,#0e263a); color: #dceaf1; }
+[data-theme="dark"] .radio-obs-modal h2, [data-theme="dark"] .radio-obs-steps li strong { color: #eff8fc; }
+[data-theme="dark"] .radio-modal-intro, [data-theme="dark"] .radio-obs-steps li span { color: #b7cbd7; }
+[data-theme="dark"] .radio-modal-close { border-color: #416279; background: #102f49; color: #eff8fc; }
+[data-theme="dark"] .radio-obs-modal-note { border-color: rgba(85,177,188,.2); background: rgba(9,70,79,.35); color: #c6e7ea; }
 
 .radio-web-header {
   width: 100%;
