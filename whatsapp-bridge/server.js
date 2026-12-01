@@ -4,6 +4,8 @@ import makeWASocket, {
   BufferJSON,
   Browsers,
   DisconnectReason,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   initAuthCreds,
   normalizeMessageContent,
   downloadMediaMessage,
@@ -683,6 +685,41 @@ async function handleIncomingBatch(batch) {
   }
 }
 
+async function resolveWhatsAppWebVersion() {
+  try {
+    const liveVersion = await fetchLatestWaWebVersion({
+      signal: AbortSignal.timeout(5000),
+    });
+    if (liveVersion.isLatest && Array.isArray(liveVersion.version)) {
+      console.info('Versão do WhatsApp Web obtida diretamente do serviço.', {
+        version: liveVersion.version.join('.'),
+      });
+      return liveVersion.version;
+    }
+    console.warn('Versão ao vivo do WhatsApp Web indisponível.', {
+      error: liveVersion.error?.message || 'A versão retornada não foi validada.',
+    });
+  } catch (error) {
+    console.warn('Consulta da versão ao vivo do WhatsApp Web falhou:', error.message);
+  }
+
+  try {
+    const baileysVersion = await fetchLatestBaileysVersion({
+      signal: AbortSignal.timeout(5000),
+    });
+    if (baileysVersion.isLatest && Array.isArray(baileysVersion.version)) {
+      console.warn('Usando versão publicada pelo Baileys como alternativa.', {
+        version: baileysVersion.version.join('.'),
+      });
+      return baileysVersion.version;
+    }
+  } catch (error) {
+    console.warn('Consulta da versão do Baileys falhou:', error.message);
+  }
+
+  throw new Error('Não foi possível obter uma versão atual do WhatsApp Web para conectar.');
+}
+
 async function startSocket() {
   if (connectionState === 'connected' && socket) return;
   if (startPromise) return startPromise;
@@ -690,9 +727,11 @@ async function startSocket() {
   startPromise = (async () => {
     console.info('Iniciando socket Baileys.');
     await setStatus('connecting', {lastError: ''});
+    const version = await resolveWhatsAppWebVersion();
     const auth = await loadAuthState();
     const activeSocket = makeWASocket({
       auth,
+      version,
       browser: Browsers.macOS('BluPortal'),
       logger,
       markOnlineOnConnect: false,
@@ -778,7 +817,17 @@ function scheduleReconnect() {
 async function superviseSocket() {
   if (manualDisconnect || startPromise || reconnectTimer || socket || connectionState === 'connected') return;
   try {
-    const snapshot = await authRef.get();
+    const [snapshot, runtimeSnapshot] = await Promise.all([
+      authRef.get(),
+      statusRef.get(),
+    ]);
+    // A logged-out session has revoked credentials. Do not race the explicit
+    // admin action that clears them and starts a fresh QR pairing.
+    if (runtimeSnapshot.data()?.status === 'logged_out') {
+      connectionState = 'logged_out';
+      qrDataUrl = '';
+      return;
+    }
     const credentials = snapshot.data()?.creds;
     const hasSavedAccount = Boolean(credentials?.me?.id);
     if (!hasSavedAccount) {
