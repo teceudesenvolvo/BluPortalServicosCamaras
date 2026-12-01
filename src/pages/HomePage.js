@@ -24,9 +24,12 @@ import Footer from '../components/Footer'; // Importa o novo componente
 import VereadoresSlider from '../components/VereadoresSlider'; // Importa o slider
 import NoticiasSlider from '../components/NoticiasSlider'; // Importa o slider de notícias
 import MaintenancePopup from '../components/MaintenancePopup';
+import ParaipabaLogo from '../assets/logo-paraipaba.png';
+import PacatubaLogo from '../assets/logo-pacatuba.png';
 import { useSystemControl } from '../contexts/SystemControlContext';
 import { buildPlayerUrl, fetchTvCamaraVideos, formatVideoDate } from '../utils/tvCamara';
 import { requestFirebaseFunction } from '../services/firebaseApi';
+import { DEFAULT_CMS_SETTINGS } from '../config/systemModules';
 
 const ServiceCard = ({ icon, title, description, tag, onClick }) => {
     return (
@@ -49,7 +52,17 @@ const ServiceCard = ({ icon, title, description, tag, onClick }) => {
 // Componente Principal: Home Page
 const HomePage = () => {
     const { settings } = useSystemControl();
-    const cmsLogo = settings.branding?.logoUrl || settings.branding?.compactLogoUrl || '';
+    const tenantSlug = String(settings.tenant?.slug || '').toLowerCase();
+    const fallbackLogo = tenantSlug.includes('pacatuba') ? PacatubaLogo : ParaipabaLogo;
+    const cmsLogo = settings.branding?.logoUrl || settings.branding?.compactLogoUrl || fallbackLogo;
+    const handleLogoError = event => {
+        if (event.currentTarget.dataset.fallbackApplied !== 'true') {
+            event.currentTarget.dataset.fallbackApplied = 'true';
+            event.currentTarget.src = fallbackLogo;
+            return;
+        }
+        event.currentTarget.style.visibility = 'hidden';
+    };
     const home = { ...settings.home };
     const integrations = settings.integrations || {};
     const appLinks = [
@@ -135,14 +148,30 @@ const HomePage = () => {
         setShowAppPopup(false);
     };
 
-    const serviceIcons = { balcao: <LiaUserFriendsSolid />, piel: <LiaVoteYeaSolid />, ouvidoria: <LiaUserAstronautSolid /> };
-    const quickIcons = { esic: <LiaUserAstronautSolid />, agendamentos: <LiaCalendarCheckSolid />, mensagens: <LiaCommentsSolid />, noticias: <LiaNewspaperSolid />, tvCamara: <LiaTvSolid /> };
-    const services = (home.services || []).map(item => ({
+    const radioEnabled = settings.modules?.radioWeb?.portal === true;
+    const radioServiceDefault = DEFAULT_CMS_SETTINGS.home.services.find(item => item.id === 'radioWeb');
+    const configuredServices = home.services || DEFAULT_CMS_SETTINGS.home.services;
+    const homeServices = radioEnabled && !configuredServices.some(item => item.id === 'radioWeb')
+        ? [...configuredServices, radioServiceDefault]
+        : configuredServices;
+    const radioQuickLinkDefault = DEFAULT_CMS_SETTINGS.home.quickLinks.find(item => item.id === 'radioWeb');
+    const configuredQuickLinks = home.quickLinks || DEFAULT_CMS_SETTINGS.home.quickLinks;
+    const homeQuickLinks = radioEnabled && !configuredQuickLinks.some(item => item.id === 'radioWeb')
+        ? [...configuredQuickLinks, radioQuickLinkDefault]
+        : configuredQuickLinks;
+    const moduleIsVisible = item => {
+        const legacyModuleIds = { balcao: 'balcao', piel: 'piel', ouvidoria: 'ouvidoria', esic: 'esic', agendamentos: 'balcao', mensagens: 'mensagens', noticias: 'noticias', tvCamara: 'tvCamara' };
+        const moduleId = item.moduleId || legacyModuleIds[item.id];
+        return !moduleId || settings.modules?.[moduleId]?.portal === true;
+    };
+    const serviceIcons = { balcao: <LiaUserFriendsSolid />, piel: <LiaVoteYeaSolid />, ouvidoria: <LiaUserAstronautSolid />, radioWeb: <LiaPlayCircleSolid /> };
+    const quickIcons = { esic: <LiaUserAstronautSolid />, agendamentos: <LiaCalendarCheckSolid />, mensagens: <LiaCommentsSolid />, noticias: <LiaNewspaperSolid />, tvCamara: <LiaTvSolid />, radioWeb: <LiaPlayCircleSolid /> };
+    const services = homeServices.filter(item => item.enabled !== false && (item.id === 'radioWeb' ? radioEnabled : moduleIsVisible(item))).map(item => ({
         ...item,
         icon: serviceIcons[item.id] || <LiaArrowRightSolid />,
         action: () => handleHomeNavigation(item.path),
     }));
-    const quickAccessItems = (home.quickLinks || []).map(item => ({
+    const quickAccessItems = homeQuickLinks.filter(item => item.enabled !== false && (item.id === 'radioWeb' ? radioEnabled : moduleIsVisible(item))).map(item => ({
         ...item,
         icon: quickIcons[item.id] || <LiaArrowRightSolid />,
     }));
@@ -185,7 +214,7 @@ const HomePage = () => {
                 <div className="nav-container">
                     <nav className="home-nav">
                         <div className="nav-logo">
-                            {cmsLogo && <img src={cmsLogo} alt={settings.branding?.logoAlt || 'Logo da Câmara Municipal'} />}
+                            <img src={cmsLogo} onError={handleLogoError} alt={settings.branding?.logoAlt || 'Logo da Câmara Municipal'} />
                             <span>{settings.tenant?.name}</span>
                         </div>
                         <div className="nav-actions">
@@ -222,7 +251,7 @@ const HomePage = () => {
 
                     <div className="hero-panel-premium">
                         <div className="hero-panel-header">
-                            {cmsLogo && <img src={cmsLogo} alt={settings.branding?.logoAlt || settings.tenant?.name || 'Câmara Municipal'} />}
+                            <img src={cmsLogo} onError={handleLogoError} alt={settings.branding?.logoAlt || settings.tenant?.name || 'Câmara Municipal'} />
                             <span>
                                 <strong>{home.panelTitle}</strong>
                                 <small>{home.panelSubtitle}</small>
