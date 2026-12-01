@@ -242,33 +242,45 @@ async function getActiveFlow() {
   return selected ? {id: selected.id, data: selected.data()} : null;
 }
 
-function formatFlowStep(step, {canGoBack = false} = {}) {
+function getMainMenuStep(flow) {
+  return (flow?.steps || []).find(item => (item.type || ((item.options || []).length ? 'menu' : 'message')) === 'menu' && (item.options || []).length) || null;
+}
+
+function formatFlowStep(step, {canReturnToMainMenu = false, isMainMenu = false} = {}) {
   if (!step) return '';
   const type = step.type || ((step.options || []).length ? 'menu' : 'message');
   const message = String(step.message || '').trim();
   if (type !== 'menu' || !(step.options || []).length) {
-    if (!step.allowBack || !canGoBack || !['service', 'file'].includes(type)) return message;
-    const backHint = type === 'file' ? 'Digite VOLTAR para retornar ao menu anterior.' : 'Digite 0 para voltar ao menu anterior.';
+    if (!canReturnToMainMenu || !['service', 'file'].includes(type)) return message;
+    const backHint = type === 'file' ? 'Digite VOLTAR para retornar ao menu principal.' : 'Digite 0 para voltar ao menu principal.';
     return [message, backHint].filter(Boolean).join('\n\n');
   }
   const menu = step.options
     .filter(option => String(option.label || '').trim())
     .map((option, index) => `${index + 1}. ${String(option.label).trim()}`);
-  if (step.allowBack && canGoBack) menu.push('0. Voltar ao menu anterior');
+  if (canReturnToMainMenu && !isMainMenu) menu.push('0. Voltar ao menu principal');
   return [message, ...menu].filter(Boolean).join('\n');
 }
 
-async function returnToPreviousFlowStep(flow, flowId, conversationRef, conversationData) {
-  const history = Array.isArray(conversationData.flowHistory) ? [...conversationData.flowHistory] : [];
-  const previousStepId = history.pop();
-  const previousStep = (flow.steps || []).find(item => item.id === previousStepId);
-  if (!previousStep) return '';
+function formatActiveFlowStep(flow, step, conversationData = {}) {
+  const mainMenu = (flow?.steps || []).find(item => item.id === conversationData.activeFlowRootStepId) || getMainMenuStep(flow);
+  return formatFlowStep(step, {
+    canReturnToMainMenu: Boolean(mainMenu && step?.id !== mainMenu.id),
+    isMainMenu: step?.id === mainMenu?.id,
+  });
+}
+
+async function returnToMainMenu(flow, flowId, conversationRef, conversationData) {
+  const mainMenu = (flow.steps || []).find(item => item.id === conversationData.activeFlowRootStepId) || getMainMenuStep(flow);
+  if (!mainMenu) return '';
   await conversationRef.set({
     activeFlowId: flowId,
-    activeFlowStepId: previousStep.id,
-    flowHistory: history,
+    activeFlowStepId: mainMenu.id,
+    activeFlowRootStepId: mainMenu.id,
+    flowHistory: [],
+    activeServiceRequestId: admin.firestore.FieldValue.delete(),
   }, {merge: true});
-  return formatFlowStep(previousStep, {canGoBack: history.length > 0});
+  return formatFlowStep(mainMenu, {isMainMenu: true});
 }
 
 async function enterFlowStep(step, flow, flowId, conversationRef) {
@@ -288,7 +300,7 @@ async function enterFlowStep(step, flow, flowId, conversationRef) {
   const conversation = await conversationRef.get();
   const flowHistory = Array.isArray(conversation.data()?.flowHistory) ? conversation.data().flowHistory : [];
   await conversationRef.set({activeFlowId, activeFlowStepId: current.id}, {merge: true});
-  notices.push(formatFlowStep(current, {canGoBack: flowHistory.length > 0}));
+  notices.push(formatActiveFlowStep(flow, current, conversation.data() || {}));
   return notices.filter(Boolean).join('\n\n');
 }
 
@@ -437,12 +449,14 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
       const stepType = step.type || ((step.options || []).length ? 'menu' : 'message');
       if (stepType === 'informative') return enterFlowStep(step, flow, activeFlowId, conversationRef);
       const flowHistory = Array.isArray(conversationData.flowHistory) ? conversationData.flowHistory : [];
-      const backRequested = step.allowBack && flowHistory.length > 0 && (
+      const mainMenu = (flow.steps || []).find(item => item.id === conversationData.activeFlowRootStepId) || getMainMenuStep(flow);
+      const canReturnToMainMenu = Boolean(mainMenu && step.id !== mainMenu.id);
+      const backRequested = canReturnToMainMenu && (
         stepType === 'file' ? normalized === 'voltar' :
           ['menu', 'service'].includes(stepType) && ['0', 'voltar'].includes(normalized)
       );
       if (backRequested) {
-        const response = await returnToPreviousFlowStep(flow, activeFlowId, conversationRef, conversationData);
+        const response = await returnToMainMenu(flow, activeFlowId, conversationRef, conversationData);
         if (response) return response;
       }
       if (stepType === 'service') {
@@ -485,12 +499,12 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
         if (next?.type === 'file') {
           const nextHistory = [...flowHistory, step.id];
           await conversationRef.set({activeFlowId, activeFlowStepId: next.id, activeServiceRequestId: requestRef.id, flowHistory: nextHistory}, {merge: true});
-          return formatFlowStep(next, {canGoBack: nextHistory.length > 0}) || 'Envie os arquivos solicitados como documento ou foto.';
+          return formatActiveFlowStep(flow, next, conversationData) || 'Envie os arquivos solicitados como documento ou foto.';
         }
         if (next?.type && next.type !== 'message' && next.type !== 'menu') {
           const nextHistory = [...flowHistory, step.id];
           await conversationRef.set({activeFlowId, activeFlowStepId: next.id, activeServiceRequestId: requestRef.id, flowHistory: nextHistory}, {merge: true});
-          return formatFlowStep(next, {canGoBack: nextHistory.length > 0});
+          return formatActiveFlowStep(flow, next, conversationData);
         }
         await conversationRef.set({activeFlowId: '', activeFlowStepId: '', flowHistory: [], activeServiceRequestId: admin.firestore.FieldValue.delete()}, {merge: true});
         return requestWhatsAppRating(flow, conversationRef, flow.completionMessage || 'Solicitação registrada. Obrigado pelo contato.');
@@ -501,7 +515,7 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
           if (nextStep?.type === 'informative') return enterFlowStep(nextStep, flow, activeFlowId, conversationRef);
           if (nextStep && nextStep.type !== 'message') await conversationRef.set({activeFlowStepId: nextStep.id}, {merge: true});
           else return requestWhatsAppRating(flow, conversationRef, nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.');
-          return nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.';
+          return formatActiveFlowStep(flow, nextStep, conversationData) || nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.';
         }
         const content = normalizeMessageContent(incomingMessage?.message) || {};
         const mediaType = content.imageMessage ? 'image' : content.documentMessage ? 'document' : content.videoMessage ? 'video' : content.audioMessage ? 'audio' : '';
@@ -538,11 +552,11 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
             });
           }
           const total = attachments.length + 1;
-          if (total < Number(step.maxFiles || 3)) return `Arquivo ${total} de ${step.maxFiles || 3} recebido. Envie outro arquivo ou digite 0 para concluir.${step.allowBack && flowHistory.length ? ' Digite VOLTAR para retornar ao menu anterior.' : ''}`;
+          if (total < Number(step.maxFiles || 3)) return `Arquivo ${total} de ${step.maxFiles || 3} recebido. Envie outro arquivo ou digite 0 para concluir.${canReturnToMainMenu ? ' Digite VOLTAR para retornar ao menu principal.' : ''}`;
           if (nextStep?.type === 'informative') return enterFlowStep(nextStep, flow, activeFlowId, conversationRef);
           if (nextStep && nextStep.type !== 'message') await conversationRef.set({activeFlowStepId: nextStep.id}, {merge: true});
           else return requestWhatsAppRating(flow, conversationRef, nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.');
-          return nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.';
+          return formatActiveFlowStep(flow, nextStep, conversationData) || nextStep?.message || flow.completionMessage || 'Arquivos recebidos. Solicitação registrada.';
         } catch (error) {
           console.error('Falha ao armazenar arquivo recebido pelo WhatsApp:', error.message);
           return 'Não consegui armazenar esse arquivo. Tente enviá-lo novamente.';
@@ -571,13 +585,13 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
       if (!['menu'].includes(nextStep.type || ((nextStep.options || []).length ? 'menu' : 'message'))) {
         if (['service','file'].includes(nextStep.type)) {
           await conversationRef.set({activeFlowId, activeFlowStepId: nextStep.id, flowHistory: nextHistory}, {merge: true});
-          return formatFlowStep(nextStep, {canGoBack: nextHistory.length > 0});
+          return formatActiveFlowStep(flow, nextStep, conversationData);
         }
         await conversationRef.set({flowHistory: []}, {merge: true});
         return requestWhatsAppRating(flow, conversationRef, nextStep.message || flow.completionMessage || 'Atendimento concluído. Obrigado pelo contato.');
       }
       await conversationRef.set({activeFlowId, activeFlowStepId: nextStep.id, flowHistory: nextHistory}, {merge: true});
-      return formatFlowStep(nextStep, {canGoBack: nextHistory.length > 0}) || settings.fallbackMessage || '';
+      return formatActiveFlowStep(flow, nextStep, conversationData) || settings.fallbackMessage || '';
     }
     await conversationRef.set({activeFlowId: '', activeFlowStepId: ''}, {merge: true});
   }
@@ -593,7 +607,8 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
       }
       if (firstStep?.type === 'informative') return [settings.greetingMessage, await enterFlowStep(firstStep, flow, flowDoc.id, conversationRef)].filter(Boolean).join('\n\n');
       if (firstStep.type !== 'message' || (firstStep.options || []).length) {
-        await conversationRef.set({activeFlowId: flowDoc.id, activeFlowStepId: firstStep.id, flowHistory: []}, {merge: true});
+        const mainMenu = getMainMenuStep(flow);
+        await conversationRef.set({activeFlowId: flowDoc.id, activeFlowStepId: firstStep.id, activeFlowRootStepId: mainMenu?.id || firstStep.id, flowHistory: []}, {merge: true});
       }
       return [settings.greetingMessage, formatFlowStep(firstStep)].filter(Boolean).join('\n\n');
     }
@@ -614,7 +629,8 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
     }
     if (firstStep?.type === 'informative') return await enterFlowStep(firstStep, flow, flowDoc.id, conversationRef);
     if (firstStep.type !== 'message' || (firstStep.options || []).length) {
-      await conversationRef.set({activeFlowId: flowDoc.id, activeFlowStepId: firstStep.id, flowHistory: []}, {merge: true});
+      const mainMenu = getMainMenuStep(flow);
+      await conversationRef.set({activeFlowId: flowDoc.id, activeFlowStepId: firstStep.id, activeFlowRootStepId: mainMenu?.id || firstStep.id, flowHistory: []}, {merge: true});
     }
     return formatFlowStep(firstStep) || settings.fallbackMessage || '';
   }
