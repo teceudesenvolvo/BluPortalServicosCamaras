@@ -26,6 +26,11 @@ const statusRef = db.collection('whatsappRuntime').doc('session');
 const authRef = db.collection('whatsappPrivate').doc('baileysAuth');
 const authKeys = authRef.collection('keys');
 const logger = pino({level: 'silent'});
+const DEFAULT_ENABLED_WHATSAPP_SERVICE_MODULES = new Set([
+  'protocolo', 'esic', 'agendaVereadores', 'juridico', 'balcao', 'microempreendedor',
+  'mensagens', 'noticias', 'tvCamara', 'avaliacoes', 'ouvidoria', 'procuradoria',
+  'piel', 'escolaParlamento', 'procon',
+]);
 
 let socket = null;
 let connectionState = 'disconnected';
@@ -463,7 +468,11 @@ async function chooseReplyForConversation(text, conversation, conversationRef, s
         if (!String(step.moduleId || '').trim()) return 'Este serviço ainda não está configurado. Tente novamente mais tarde.';
         const portalSettings = await db.collection('system-control').doc('portal').get();
         const moduleSettings = portalSettings.data()?.modules?.[step.moduleId] || {};
-        if (moduleSettings.admin !== true && moduleSettings.portal !== true && moduleSettings.app !== true) {
+        const moduleDefaultEnabled = DEFAULT_ENABLED_WHATSAPP_SERVICE_MODULES.has(step.moduleId);
+        const moduleIsEnabled = ['admin', 'portal', 'app'].some(surface =>
+          typeof moduleSettings[surface] === 'boolean' ? moduleSettings[surface] : moduleDefaultEnabled,
+        );
+        if (!moduleIsEnabled) {
           await conversationRef.set({activeFlowId: '', activeFlowStepId: '', flowHistory: []}, {merge: true});
           return 'Este serviço está temporariamente indisponível. Escolha outra opção.';
         }

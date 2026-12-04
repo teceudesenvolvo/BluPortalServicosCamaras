@@ -83,8 +83,14 @@ const HomePage = () => {
     useEffect(() => {
         let dismissed = false;
         try { dismissed = localStorage.getItem('app-popup-shown') === 'true'; } catch (_) { /* storage indisponível */ }
-        setShowAppPopup(Boolean(home.appPopupEnabled && appLinks.length && !dismissed));
-    }, [home.appPopupEnabled, appLinks.length]);
+        const now = Date.now();
+        const scheduledPopupOnHome = (settings.popups || []).some(popup => {
+            if (popup.active === false || (popup.targetModuleId && popup.targetModuleId !== 'all')) return false;
+            const end = popup.endAt ? new Date(popup.endAt).getTime() : Infinity;
+            return !end || now <= end;
+        });
+        setShowAppPopup(Boolean(home.appPopupEnabled && appLinks.length && !dismissed && !scheduledPopupOnHome));
+    }, [home.appPopupEnabled, appLinks.length, settings.popups]);
 
     useEffect(() => {
         let mounted = true;

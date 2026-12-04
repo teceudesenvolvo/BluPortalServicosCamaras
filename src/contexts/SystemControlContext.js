@@ -14,7 +14,10 @@ export const SystemControlProvider = ({ children }) => {
         let active = true;
         const mergeSettings = data => setSettings(current => ({
             ...current, ...data,
-            modules: { ...current.modules, ...(data.modules || {}) },
+            modules: Object.fromEntries(Object.keys({ ...current.modules, ...(data.modules || {}) }).map(moduleId => [
+                moduleId,
+                { ...(current.modules?.[moduleId] || {}), ...(data.modules?.[moduleId] || {}) },
+            ])),
             tenant: { ...current.tenant, ...(data.tenant || {}) },
             design: { ...current.design, ...(data.design || {}) },
             branding: { ...current.branding, ...(data.branding || {}) },

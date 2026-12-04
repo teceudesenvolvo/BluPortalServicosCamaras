@@ -101,6 +101,7 @@ import LegislativoPublico from './pages/LegislativoPublico';
 import AdminAtendimentosGuiches from './pages/pagesAdmin/AdminAtendimentosGuiches';
 import LegislativeVotingPanel from './pages/LegislativeVotingPanel';
 import SystemControl from './pages/pagesAdmin/SystemControl';
+import ScheduledPopupHost from './components/ScheduledPopupHost';
 import InstallationWizard from './pages/InstallationWizard';
 import { hasRuntimeFirebaseConfig } from "./services/firebaseApi.js";
 
@@ -116,6 +117,7 @@ function App() {
         <SystemControlProvider>
         <Router>
         <DevelopmentPopup />
+        <ScheduledPopupHost />
         <ThemeToggle />
         <Routes>
           <Route path="/instalacao" element={<InstallationWizard />} />

@@ -14,6 +14,15 @@ const dateValue = value => value?.toDate ? value.toDate().toLocaleString('pt-BR'
 const deliveryLabel = status => ({ pending: 'Aguardando entrega', sent: 'Enviada ao WhatsApp', delivered: 'Entregue', read: 'Lida', played: 'Reproduzida', failed: 'Falha no envio' })[status] || '';
 const timestampMillis = value => value?.toMillis ? value.toMillis() : value?.seconds ? value.seconds * 1000 : value ? new Date(value).getTime() : 0;
 const waitDuration = value => { const minutes = Math.max(0, Math.floor((Date.now() - timestampMillis(value)) / 60000)); return minutes < 1 ? 'agora' : `${minutes} min`; };
+const isServiceModuleEnabled = (module, modules = {}) => {
+    const configured = modules[module.id] || {};
+    const defaultEnabled = module.enabledByDefault !== false;
+    return (module.userPaths || []).length > 0 && [
+        module.adminPaths?.length ? (configured.admin ?? defaultEnabled) : false,
+        (configured.portal ?? defaultEnabled),
+        module.app ? (configured.app ?? defaultEnabled) : false,
+    ].some(Boolean);
+};
 
 // Firestore rejects undefined even when it is nested inside a step/option.
 // Preserve Firebase special values (FieldValue, Timestamp, etc.) as-is.
@@ -116,7 +125,7 @@ const AdminWhatsApp = () => {
     const { currentUser, role } = useAuth();
     const canManageChatbot = isSystemRootEmail(systemSettings, currentUser?.email) || ['Admin', 'Administrador'].includes(role);
     const [attendantName, setAttendantName] = useState('');
-    const availableServices = useMemo(() => SYSTEM_MODULES.filter(module => (module.userPaths || []).length > 0 && (systemSettings.modules?.[module.id]?.portal === true || systemSettings.modules?.[module.id]?.admin === true || systemSettings.modules?.[module.id]?.app === true)), [systemSettings.modules]);
+    const availableServices = useMemo(() => SYSTEM_MODULES.filter(module => isServiceModuleEnabled(module, systemSettings.modules)), [systemSettings.modules]);
     const [tab, setTab] = useState('overview');
     const [messages, setMessages] = useState([]);
     const [flows, setFlows] = useState([]);
