@@ -65,12 +65,12 @@ const MODULE_PRESENTATION = {
 };
 
 // --- Componente: Card de Serviço no Grid ---
-const ServiceCard = ({ icon, title, description, path, navigate, accent }) => {
+const ServiceCard = ({ icon, title, description, path, onOpen, accent }) => {
     return (
         <div 
             className="service-card-dashboard" 
             style={{ '--service-accent': accent }}
-            onClick={() => navigate(path)}
+            onClick={() => onOpen(path)}
         >
             <span className="card-icon-dashboard">{icon}</span>
             <div className="service-card-dashboard-copy">
@@ -102,7 +102,7 @@ const DashboardPage = () => {
     const configuredHomeModules = Array.isArray(settings.appHomeModules)
         ? settings.appHomeModules
         : DEFAULT_APP_HOME_MODULES;
-    const visibleServiceGridItems = configuredHomeModules
+    const moduleServiceGridItems = configuredHomeModules
         .filter((id, index, list) => APP_HOME_MODULE_IDS.includes(id) && list.indexOf(id) === index)
         .map(id => SYSTEM_MODULES.find(module => module.id === id))
         .filter(Boolean)
@@ -117,6 +117,25 @@ const DashboardPage = () => {
         const Icon = presentation.icon;
         return [{ id: module.id, title: module.name, description: module.description, icon: <Icon />, path: portalPath, accent: presentation.accent }];
     });
+    const appCustomServices = (settings.home?.services || [])
+        .filter(item => item.isCustom && item.enabled !== false && item.showInApp !== false && String(item.title || '').trim() && String(item.path || '').trim())
+        .map(item => ({ id: `custom-service-${item.id}`, title: item.title, description: item.description || item.tag || 'Serviço da Câmara', icon: <LiaArrowRightSolid />, path: item.path, accent: settings.design?.primaryColor || '#025AA1' }));
+    const appCustomLinks = (settings.home?.quickLinks || [])
+        .filter(item => item.isCustom && item.enabled !== false && item.showInApp !== false && String(item.title || '').trim() && String(item.path || '').trim())
+        .map(item => ({ id: `custom-link-${item.id}`, title: item.title, description: item.text || 'Link da Câmara', icon: <LiaArrowRightSolid />, path: item.path, accent: settings.design?.secondaryColor || '#0284C7' }));
+    const visibleServiceGridItems = [...moduleServiceGridItems, ...appCustomServices, ...appCustomLinks];
+
+    const handleDashboardDestination = path => {
+        const destination = String(path || '').trim();
+        if (destination.startsWith('/') && !destination.startsWith('//')) {
+            navigate(destination);
+            return;
+        }
+        try {
+            const url = new URL(destination);
+            if (['http:', 'https:'].includes(url.protocol)) window.open(url.href, '_blank', 'noopener,noreferrer');
+        } catch (_) { /* destino inválido é ignorado */ }
+    };
     
     // Handler para navegação do menu lateral
     const handleMenuItemClick = (path) => {
@@ -237,7 +256,7 @@ const DashboardPage = () => {
                             description={item.description}
                             path={item.path}
                             accent={item.accent}
-                            navigate={navigate}
+                            onOpen={handleDashboardDestination}
                         />
                     ))}
                     {!visibleServiceGridItems.length && <p className="dashboard-empty-services">Nenhum serviço foi configurado para a Home.</p>}

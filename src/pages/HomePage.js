@@ -193,7 +193,14 @@ const HomePage = () => {
             return;
         }
         const safePath = String(path || '').trim();
-        if (safePath.startsWith('/') && !safePath.startsWith('//')) navigate(safePath);
+        if (safePath.startsWith('/') && !safePath.startsWith('//')) {
+            navigate(safePath);
+            return;
+        }
+        try {
+            const destination = new URL(safePath);
+            if (['http:', 'https:'].includes(destination.protocol)) window.open(destination.href, '_blank', 'noopener,noreferrer');
+        } catch (_) { /* links incompletos são ignorados */ }
     }
 
     const handleQuickAccess = (path) => {

@@ -71,6 +71,7 @@ export const SystemControlProvider = ({ children }) => {
         if (settings.branding?.faviconUrl) {
             let favicon = document.querySelector("link[rel='icon']");
             if (!favicon) { favicon = document.createElement('link'); favicon.rel = 'icon'; document.head.appendChild(favicon); }
+            favicon.type = 'image/x-icon';
             favicon.href = settings.branding.faviconUrl;
         }
         if (settings.tenant?.portalTitle) document.title = settings.tenant.portalTitle;
