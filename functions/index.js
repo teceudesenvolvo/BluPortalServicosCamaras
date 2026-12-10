@@ -508,6 +508,206 @@ const youtubeOAuthScopes = [
   youtubeOAuthScope,
 ].join(" ");
 
+const tvCamaraPublicChannelConfigPath = "tv-camara-settings/public-channel";
+const tvCamaraPublicVideosCollection = "tv-camara-public-videos";
+
+/**
+ * Extracts a YouTube channel ID from a public URL or ID.
+ * @param {string} value Channel URL or ID
+ * @return {string} Channel ID or an empty string
+ */
+function extractYoutubeChannelId(value = "") {
+  const match = String(value || "").trim().match(/UC[A-Za-z0-9_-]{22}/);
+  return match ? match[0] : "";
+}
+
+/**
+ * Resolves public YouTube channel URLs without OAuth credentials.
+ * @param {string} value Channel URL or ID
+ * @return {Promise<string>} Resolved channel ID
+ */
+async function resolvePublicYoutubeChannelId(value = "") {
+  const direct = extractYoutubeChannelId(value);
+  if (direct) return direct;
+  let url;
+  try {
+    url = new URL(String(value || ""));
+  } catch (error) {
+    throw new HttpsError(
+        "invalid-argument",
+        "Informe um link público válido do YouTube ou seu ID UC.",
+    );
+  }
+  const domain = url.hostname.toLowerCase().split(".").slice(-2).join(".");
+  if (domain !== "youtube.com") {
+    throw new HttpsError(
+        "invalid-argument", "O endereço precisa pertencer ao youtube.com.",
+    );
+  }
+  const response = await fetch(url.toString(), {
+    headers: {"User-Agent": "Mozilla/5.0 (compatible; TvCamaraBot/1.0)"},
+  });
+  if (!response.ok) {
+    throw new HttpsError(
+        "failed-precondition",
+        "Não foi possível consultar o canal. Informe o ID iniciado por UC.",
+    );
+  }
+  const html = await response.text();
+  let resolvedChannelId = "";
+  for (const marker of ["channelId", "browseId", "itemprop=\"channelId\""]) {
+    const markerIndex = html.indexOf(marker);
+    const publicData = html.slice(markerIndex, markerIndex + 160);
+    const match = markerIndex < 0 ? null :
+      publicData.match(/UC[A-Za-z0-9_-]{22}/);
+    if (match) {
+      resolvedChannelId = match[0];
+      break;
+    }
+  }
+  if (!resolvedChannelId) {
+    throw new HttpsError(
+        "failed-precondition",
+        "Canal não identificado. Use o link /channel/UC... ou informe o ID.",
+    );
+  }
+  return resolvedChannelId;
+}
+
+/**
+ * Reads the public YouTube RSS feed and saves unseen videos in Firestore.
+ * @param {object} options Optional channel ID override
+ * @return {Promise<object>} Synchronization summary
+ */
+async function syncTvCamaraPublicChannel(
+    {channelId: configuredChannelId} = {},
+) {
+  const firestore = admin.firestore();
+  const configRef = firestore.doc(tvCamaraPublicChannelConfigPath);
+  const configSnapshot = await configRef.get();
+  const config = configSnapshot.data() || {};
+  if (!configuredChannelId && config.active !== true) {
+    return {
+      skipped: true,
+      reason: "public-channel-disabled",
+      added: 0,
+      scanned: 0,
+    };
+  }
+  const channelId = configuredChannelId || extractYoutubeChannelId(
+      config.channelId || config.channelUrl,
+  );
+  if (!/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
+    throw new Error(
+        "O canal público da TV Câmara não está configurado com ID válido.",
+    );
+  }
+  const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
+  const response = await fetch(feedUrl, {
+    headers: {"User-Agent": "Mozilla/5.0 (compatible; TvCamaraBot/1.0)"},
+  });
+  if (!response.ok) {
+    throw new Error(
+        `Feed público do YouTube respondeu HTTP ${response.status}.`,
+    );
+  }
+  const xml = await response.text();
+  const entries = xml.split("<entry>").slice(1).map((entry) => (
+    entry.split("</entry>")[0]
+  ));
+  const videos = entries.map((entry) => {
+    const readTag = (tag) => {
+      const start = entry.indexOf(`<${tag}`);
+      if (start < 0) return "";
+      const contentStart = entry.indexOf(">", start) + 1;
+      const end = entry.indexOf(`</${tag}>`, contentStart);
+      if (contentStart <= 0 || end < 0) return "";
+      return entry.slice(contentStart, end)
+          .replaceAll("<![CDATA[", "")
+          .replaceAll("]]>", "")
+          .replaceAll("&amp;", "&")
+          .replaceAll("&lt;", "<")
+          .replaceAll("&gt;", ">")
+          .replaceAll("&quot;", "\"")
+          .replaceAll("&#39;", "'")
+          .trim();
+    };
+    const videoId = readTag("yt:videoId");
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+    const published = new Date(readTag("published"));
+    const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    return {
+      videoId,
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      title: readTag("title") || "Vídeo da TV Câmara",
+      description: readTag("media:description"),
+      thumbnailUrl,
+      publishedAt: Number.isNaN(published.getTime()) ? null :
+        admin.firestore.Timestamp.fromDate(published),
+      source: "youtube-public-channel",
+      channelId,
+      active: true,
+    };
+  }).filter(Boolean);
+  const batch = firestore.batch();
+  let added = 0;
+  for (const video of videos) {
+    const ref = firestore.collection(tvCamaraPublicVideosCollection)
+        .doc(video.videoId);
+    if ((await ref.get()).exists) continue;
+    batch.set(ref, {
+      ...video,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    added += 1;
+  }
+  if (added) await batch.commit();
+  await configRef.set({
+    lastCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastSyncAdded: added,
+    lastSyncError: admin.firestore.FieldValue.delete(),
+  }, {merge: true});
+  return {channelId, added, scanned: videos.length, feedUrl};
+}
+
+exports.saveTvCamaraPublicChannel = onCall({cors: true}, async (request) => {
+  await requireTvCamaraAdmin(request);
+  const channelUrl = String(request.data?.channelUrl || "")
+      .trim().slice(0, 500);
+  const active = request.data?.active !== false;
+  const channelId = await resolvePublicYoutubeChannelId(channelUrl);
+  await admin.firestore().doc(tvCamaraPublicChannelConfigPath).set(
+      {
+        channelUrl,
+        channelId,
+        active,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      {merge: true},
+  );
+  const result = await syncTvCamaraPublicChannel({channelId});
+  return {ok: true, channelId, ...result};
+});
+
+exports.syncTvCamaraPublicChannel = onCall({cors: true}, async (request) => {
+  await requireTvCamaraAdmin(request);
+  try {
+    return {ok: true, ...(await syncTvCamaraPublicChannel())};
+  } catch (error) {
+    await admin.firestore().doc(tvCamaraPublicChannelConfigPath).set(
+        {
+          lastCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+          lastSyncError: String(error.message || error).slice(0, 500),
+        },
+        {merge: true},
+    );
+    throw new HttpsError(
+        "internal",
+        error.message || "Não foi possível sincronizar o canal público.",
+    );
+  }
+});
+
 /**
  * Reads the public YouTube IDs configured by a portal administrator.
  * @return {Promise<object>} TV Câmara YouTube settings
@@ -1619,14 +1819,19 @@ exports.sendMailOnNewRequest = onDocumentCreated(
             .collection("procuradoria-mulher-btn-panico")
             .doc(invitationUserId)
             .get() : null;
-        const configData = invitationConfig?.exists ? invitationConfig.data() : {};
-        const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
+        const configData = invitationConfig?.exists ?
+          invitationConfig.data() : {};
+        const normalizeEmail = (value) => String(value || "")
+            .trim().toLowerCase();
         if (!invitationConfig?.exists ||
             normalizeEmail(configData.email) !== normalizeEmail(recipient) ||
-            normalizeEmail(configData.conviteEmailSolicitado) !== normalizeEmail(recipient)) {
-          console.warn("Convite de contato de confiança ignorado: contato salvo diferente.", {
-            mailId: event.params.mailId,
-          });
+            normalizeEmail(configData.conviteEmailSolicitado) !==
+              normalizeEmail(recipient)) {
+          console.warn(
+              "Convite de contato de confiança ignorado: " +
+                "contato salvo diferente.",
+              {mailId: event.params.mailId},
+          );
           await snapshot.ref.delete();
           return null;
         }
@@ -1636,7 +1841,9 @@ exports.sendMailOnNewRequest = onDocumentCreated(
         const subject = String(mailData.message?.subject || "").trim();
         const html = String(mailData.message?.html || "");
         if (!recipient || !sender || !password || !subject || !html) {
-          throw new Error("Configuração incompleta para enviar o convite por e-mail.");
+          throw new Error(
+              "Configuração incompleta para enviar o convite por e-mail.",
+          );
         }
 
         const transporter = nodemailer.createTransport({
@@ -2904,9 +3111,22 @@ exports.verificarVideosTvCamaraAutomatico = onSchedule(
       timeZone: "America/Fortaleza",
     },
     async () => {
-      console.log("Verificação automática de vídeos desativada neste " +
-          "projeto. A home consulta listarVideosTvCamara sob demanda.");
-      return null;
+      try {
+        const result = await syncTvCamaraPublicChannel();
+        console.log(
+            "Sincronização do canal público da TV Câmara concluída.", result,
+        );
+        return result;
+      } catch (error) {
+        console.error(
+            "Falha ao sincronizar o canal público da TV Câmara.", error,
+        );
+        await admin.firestore().doc(tvCamaraPublicChannelConfigPath).set({
+          lastCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+          lastSyncError: String(error.message || error).slice(0, 500),
+        }, {merge: true});
+        return null;
+      }
     },
 );
 

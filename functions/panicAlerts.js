@@ -11,7 +11,9 @@ const ALERT_RECIPIENT_ROLES = ["Admin", "Administrador", "Procuradoria"];
  */
 exports.createPanicAlert = onCall({region: REGION}, async (request) => {
   if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Entre no aplicativo para pedir ajuda.");
+    throw new HttpsError(
+        "unauthenticated", "Entre no aplicativo para pedir ajuda.",
+    );
   }
 
   const rawLatitude = request.data && request.data.latitude;
@@ -38,7 +40,9 @@ exports.createPanicAlert = onCall({region: REGION}, async (request) => {
 
   await alertRef.set({
     userId: request.auth.uid,
-    nome: String(user.nome || user.name || user.displayName || "Usuário do aplicativo").slice(0, 160),
+    nome: String(
+        user.nome || user.name || user.displayName || "Usuário do aplicativo",
+    ).slice(0, 160),
     email: String(user.email || request.auth.token.email || "").slice(0, 254),
     telefone: String(user.telefone || user.phone || "").slice(0, 40),
     latitude: hasLocation ? latitude : null,
@@ -52,7 +56,9 @@ exports.createPanicAlert = onCall({region: REGION}, async (request) => {
 
   const usersSnapshot = await db.collection("users")
       .where("tipo", "in", ALERT_RECIPIENT_ROLES).get();
-  const recipients = new Map(usersSnapshot.docs.map((doc) => [doc.id, doc.data()]));
+  const recipients = new Map(usersSnapshot.docs.map((doc) => (
+    [doc.id, doc.data()]
+  )));
 
   let batch = db.batch();
   let writes = 0;
@@ -64,8 +70,10 @@ exports.createPanicAlert = onCall({region: REGION}, async (request) => {
       targetUserId: userId,
       userEmail: String(recipient.email || ""),
       tituloNotification: "Alerta de pânico — Procuradoria da Mulher",
-      descricaoNotification: "Um pedido urgente de ajuda foi registrado. Acesse o painel seguro da Procuradoria.",
-      message: "Um pedido urgente de ajuda foi registrado. Acesse o painel seguro da Procuradoria.",
+      descricaoNotification: "Um pedido urgente de ajuda foi registrado. " +
+        "Acesse o painel seguro da Procuradoria.",
+      message: "Um pedido urgente de ajuda foi registrado. " +
+        "Acesse o painel seguro da Procuradoria.",
       source: "panic-alert",
       canal: "app",
       protocolo: alertRef.id,
@@ -94,5 +102,10 @@ exports.createPanicAlert = onCall({region: REGION}, async (request) => {
     requesterId: request.auth.uid,
     recipients: recipients.size,
   });
-  return {ok: true, alertId: alertRef.id, notifiedUsers: recipients.size, mapsUrl};
+  return {
+    ok: true,
+    alertId: alertRef.id,
+    notifiedUsers: recipients.size,
+    mapsUrl,
+  };
 });

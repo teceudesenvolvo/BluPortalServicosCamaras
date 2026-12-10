@@ -1,4 +1,4 @@
-import { collection, getDocs, orderBy, query } from "../services/firebaseApi.js";
+import { collection, getDocs, limit, orderBy, query } from "../services/firebaseApi.js";
 import { firestore } from "../services/firebaseApi.js";
 import {
     firebaseFunctionsRegion,
@@ -19,6 +19,7 @@ export const youtubeOAuthUrlEndpoint = getFirebaseFunctionUrl('getYoutubeOAuthUr
 export const youtubeRefreshTokenEndpoint = getFirebaseFunctionUrl('updateYoutubeRefreshToken');
 export const videosEndpoint = getFirebaseFunctionUrl('listarVideosTvCamara', youtubeFunctionsRegion);
 export const tvCamaraPlaylistCollection = 'tv-camara-playlist';
+export const tvCamaraPublicVideosCollection = 'tv-camara-public-videos';
 export const tvCamaraLogsCollection = 'tv-camara-logs';
 
 export const youtubeFunctions = [
@@ -93,7 +94,8 @@ export const buildPlayerUrl = (videoId) => {
 };
 
 export const getVideoTimestamp = (video) => {
-    const timestamp = new Date(video?.publishedAt || video?.createdAt?.toDate?.() || video?.createdAt || '').getTime();
+    const publishedAt = video?.publishedAt?.toDate?.() || video?.publishedAt;
+    const timestamp = new Date(publishedAt || video?.createdAt?.toDate?.() || video?.createdAt || '').getTime();
     return Number.isNaN(timestamp) ? 0 : timestamp;
 };
 
@@ -203,9 +205,20 @@ export const fetchManualPlaylistVideos = async () => {
         .filter(video => video.active !== false && video.videoId);
 };
 
-export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = []) => {
+export const fetchPublicChannelVideos = async () => {
+    const snapshot = await getDocs(query(
+        collection(firestore, tvCamaraPublicVideosCollection),
+        orderBy('publishedAt', 'desc'),
+        limit(100),
+    ));
+    return snapshot.docs
+        .map(docSnap => normalizeVideo({ id: docSnap.id, ...docSnap.data() }, 'youtube-public-channel'))
+        .filter(video => video.active !== false && video.videoId);
+};
+
+export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = [], publicVideos = []) => {
     const byVideoId = new Map();
-    [...manualVideos, ...endpointVideos].forEach(video => {
+    [...endpointVideos, ...publicVideos, ...manualVideos].forEach(video => {
         if (!video.videoId) return;
         const existing = byVideoId.get(video.videoId);
         if (!existing) {
@@ -213,8 +226,8 @@ export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = []) => {
             return;
         }
 
-        const manual = existing.source === 'manual' ? existing : video;
-        const published = existing.source === 'manual' ? video : existing;
+        const manual = existing.source === 'manual' ? existing : video.source === 'manual' ? video : existing;
+        const published = manual === existing ? video : existing;
         byVideoId.set(video.videoId, {
             ...published,
             ...manual,
@@ -229,9 +242,10 @@ export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = []) => {
 };
 
 export const fetchTvCamaraVideos = async () => {
-    const [manualResult, endpointResult] = await Promise.allSettled([
+    const [manualResult, endpointResult, publicResult] = await Promise.allSettled([
         fetchManualPlaylistVideos(),
         fetchEndpointVideos(),
+        fetchPublicChannelVideos(),
     ]);
     const manualVideos = manualResult.status === 'fulfilled' ? manualResult.value : [];
     const endpoint = endpointResult.status === 'fulfilled'
@@ -243,15 +257,18 @@ export const fetchTvCamaraVideos = async () => {
             status: null,
             error: endpointResult.reason?.message || 'Falha ao carregar vídeos da função listarVideosTvCamara.',
         };
+    const publicVideos = publicResult.status === 'fulfilled' ? publicResult.value : [];
 
     return {
-        videos: mergeTvCamaraVideos(manualVideos, endpoint.videos),
+        videos: mergeTvCamaraVideos(manualVideos, endpoint.videos, publicVideos),
         manualVideos,
+        publicVideos,
         endpointVideos: endpoint.videos,
         endpoint,
         errors: {
             manual: manualResult.status === 'rejected' ? manualResult.reason?.message : null,
             endpoint: endpointResult.status === 'rejected' ? endpointResult.reason?.message : null,
+            publicVideos: publicResult.status === 'rejected' ? publicResult.reason?.message : null,
         },
     };
 };

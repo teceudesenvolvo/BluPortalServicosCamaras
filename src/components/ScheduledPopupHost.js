@@ -68,7 +68,7 @@ const ScheduledPopupHost = () => {
 
     if (!popup) return null;
     return <div className="system-scheduled-popup-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closePopup(); }}>
-        <section className="system-scheduled-popup" role="dialog" aria-modal="true" aria-labelledby="system-scheduled-popup-title">
+        <section className={`system-scheduled-popup${popup.imageUrl ? '' : ' no-image'}`} role="dialog" aria-modal="true" aria-labelledby="system-scheduled-popup-title">
             <button type="button" className="system-scheduled-popup-close" aria-label="Fechar aviso" onClick={closePopup}><LiaTimesSolid /></button>
             {popup.imageUrl && <img className="system-scheduled-popup-image" src={popup.imageUrl} alt={popup.imageAlt || ''} />}
             <div className="system-scheduled-popup-copy">

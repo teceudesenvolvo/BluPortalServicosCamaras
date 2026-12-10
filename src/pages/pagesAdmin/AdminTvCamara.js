@@ -4,6 +4,7 @@ import {
     collection,
     deleteDoc,
     doc,
+    getDoc,
     getDocs,
     limit,
     onSnapshot,
@@ -33,6 +34,7 @@ import {
     extractYoutubeVideoId,
     fetchEndpointVideos,
     fetchManualPlaylistVideos,
+    fetchPublicChannelVideos,
     formatVideoDate,
     getYoutubeThumbnail,
     mergeTvCamaraVideos,
@@ -65,6 +67,7 @@ const AdminTvCamara = () => {
     const youtubeApiEndpoint = String(systemSettings.integrations?.youtubeApiUrl || videosEndpoint).trim();
     const [manualVideos, setManualVideos] = useState([]);
     const [endpointVideos, setEndpointVideos] = useState([]);
+    const [publicChannelVideos, setPublicChannelVideos] = useState([]);
     const [logs, setLogs] = useState([]);
     const [selectedVideo, setSelectedVideo] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -85,13 +88,17 @@ const AdminTvCamara = () => {
     const [transcriptionJobId, setTranscriptionJobId] = useState('');
     const [syncingPlaylist, setSyncingPlaylist] = useState(false);
     const [playlistSyncFeedback, setPlaylistSyncFeedback] = useState('');
+    const [publicChannelUrl, setPublicChannelUrl] = useState('');
+    const [publicChannelState, setPublicChannelState] = useState(null);
+    const [savingPublicChannel, setSavingPublicChannel] = useState(false);
+    const [publicChannelFeedback, setPublicChannelFeedback] = useState('');
     const [formData, setFormData] = useState({
         url: '',
         title: '',
         description: '',
     });
 
-    const mergedVideos = useMemo(() => mergeTvCamaraVideos(manualVideos, endpointVideos), [manualVideos, endpointVideos]);
+    const mergedVideos = useMemo(() => mergeTvCamaraVideos(manualVideos, endpointVideos, publicChannelVideos), [manualVideos, endpointVideos, publicChannelVideos]);
     const playerUrl = buildPlayerUrl(selectedVideo?.videoId);
     const filteredLogs = useMemo(() => (
         activeLogFunction === 'all'
@@ -258,6 +265,17 @@ const AdminTvCamara = () => {
     const fetchManualVideos = async () => {
         const videos = await fetchManualPlaylistVideos();
         setManualVideos(videos);
+    };
+
+    const fetchPublicChannelData = async () => {
+        const [settingsSnapshot, videos] = await Promise.all([
+            getDoc(doc(firestore, 'tv-camara-settings', 'public-channel')),
+            fetchPublicChannelVideos(),
+        ]);
+        const config = settingsSnapshot.exists() ? settingsSnapshot.data() : {};
+        setPublicChannelUrl(config.channelUrl || config.channelId || '');
+        setPublicChannelState(config);
+        setPublicChannelVideos(videos);
     };
 
     const callYoutubeFunction = async (youtubeFunction, { silent = false } = {}) => {
@@ -441,6 +459,7 @@ const AdminTvCamara = () => {
         try {
             const results = await Promise.allSettled([
                 fetchManualVideos(),
+                fetchPublicChannelData(),
                 monitorEndpoint({ silent: true, fresh: freshPlaylist }),
                 refreshYoutubeLogs(),
             ]);
@@ -452,6 +471,51 @@ const AdminTvCamara = () => {
             setError('Não foi possível carregar a administração da TV Câmara.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleSavePublicChannel = async (event) => {
+        event.preventDefault();
+        if (!publicChannelUrl.trim()) {
+            setError('Informe o link público ou o ID do canal do YouTube.');
+            return;
+        }
+        setSavingPublicChannel(true);
+        setError('');
+        setPublicChannelFeedback('Validando o canal público e buscando os vídeos recentes...');
+        try {
+            const response = await callFirebaseFunction('saveTvCamaraPublicChannel', {
+                channelUrl: publicChannelUrl.trim(),
+                active: true,
+            });
+            const result = response.data || {};
+            setPublicChannelState(current => ({ ...current, channelId: result.channelId, active: true }));
+            setPublicChannelFeedback(`Canal salvo. ${result.added || 0} vídeo(s) novo(s) encontrado(s); ${result.scanned || 0} vídeo(s) recentes verificados.`);
+            await fetchPublicChannelData();
+        } catch (saveError) {
+            setPublicChannelFeedback('');
+            setError(saveError.message || 'Não foi possível salvar o canal público.');
+        } finally {
+            setSavingPublicChannel(false);
+        }
+    };
+
+    const handleSyncPublicChannel = async () => {
+        setSavingPublicChannel(true);
+        setError('');
+        setPublicChannelFeedback('Buscando publicações recentes no YouTube...');
+        try {
+            const response = await callFirebaseFunction('syncTvCamaraPublicChannel', {});
+            const result = response.data || {};
+            setPublicChannelFeedback(result.skipped
+                ? 'A sincronização automática está desativada para este canal.'
+                : `Sincronização concluída: ${result.added || 0} vídeo(s) novo(s), ${result.scanned || 0} verificado(s).`);
+            await fetchPublicChannelData();
+        } catch (syncError) {
+            setPublicChannelFeedback('');
+            setError(syncError.message || 'Não foi possível sincronizar o canal.');
+        } finally {
+            setSavingPublicChannel(false);
         }
     };
 
@@ -661,6 +725,9 @@ const AdminTvCamara = () => {
                     <button type="button" className={activeTab === 'monitoring' ? 'active' : ''} onClick={() => setActiveTab('monitoring')}>
                         <LiaTvSolid /> Monitoramento
                     </button>
+                    <button type="button" className={activeTab === 'public-channel' ? 'active' : ''} onClick={() => setActiveTab('public-channel')}>
+                        <LiaLinkSolid /> Canal público
+                    </button>
                 </nav>
                 {playlistSyncFeedback && <p className="admin-tv-camara-settings-feedback" role="status">{playlistSyncFeedback}</p>}
                 {activeTab === 'monitoring' && <section className="admin-tv-camara-metrics">
@@ -691,6 +758,60 @@ const AdminTvCamara = () => {
                 {error && <div className="error-message-inline">{error}</div>}
 
                 <main className="admin-tv-camara-grid">
+                    {activeTab === 'public-channel' && <>
+                        <section className="data-card admin-tv-camara-oauth-card">
+                            <div className="card-header">
+                                <h3><LiaLinkSolid /> Canal público do YouTube</h3>
+                                <span>{publicChannelState?.active ? 'Sincronização ativa' : 'Sem canal configurado'}</span>
+                            </div>
+                            <p>Informe o link público do canal da Câmara ou o ID iniciado por <code>UC</code>. A leitura usa o feed público do YouTube: não solicita login, senha nem autorização da conta do canal.</p>
+                            <form onSubmit={handleSavePublicChannel} className="admin-tv-camara-form">
+                                <div className="form-group">
+                                    <label htmlFor="tv-camara-public-channel-url">Link do canal ou ID</label>
+                                    <input
+                                        id="tv-camara-public-channel-url"
+                                        className="form-input"
+                                        value={publicChannelUrl}
+                                        onChange={event => setPublicChannelUrl(event.target.value)}
+                                        placeholder="https://www.youtube.com/@CanalDaCamara ou UC..."
+                                        maxLength={500}
+                                    />
+                                </div>
+                                <div className="admin-tv-camara-header-actions">
+                                    <button className="btn-primary" type="submit" disabled={savingPublicChannel}>
+                                        <LiaLinkSolid /> {savingPublicChannel ? 'Salvando...' : 'Salvar canal e buscar vídeos'}
+                                    </button>
+                                    <button className="btn-secondary" type="button" onClick={handleSyncPublicChannel} disabled={savingPublicChannel || !publicChannelState?.channelId}>
+                                        <LiaSyncSolid /> Sincronizar agora
+                                    </button>
+                                </div>
+                            </form>
+                            {publicChannelState?.channelId && <p className="admin-tv-camara-playlist-source">Canal conectado: <code>{publicChannelState.channelId}</code> · a busca automática ocorre a cada 15 minutos.</p>}
+                            {publicChannelState?.lastSyncError && <div className="error-message-inline">Último erro de sincronização: {publicChannelState.lastSyncError}</div>}
+                            {publicChannelFeedback && <p className="admin-tv-camara-settings-feedback" role="status">{publicChannelFeedback}</p>}
+                        </section>
+                        <section className="data-card admin-tv-camara-list-card">
+                            <div className="card-header">
+                                <h3>Vídeos encontrados automaticamente</h3>
+                                <span>{publicChannelVideos.length} vídeo(s)</span>
+                            </div>
+                            <p className="admin-tv-camara-playlist-source">Os novos vídeos são gravados no Firestore e ficam disponíveis na lista da TV Câmara do portal e do aplicativo.</p>
+                            <div className="admin-tv-camara-video-list">
+                                {publicChannelVideos.map(video => (
+                                    <article key={video.videoId} className={selectedVideo?.videoId === video.videoId ? 'selected' : ''}>
+                                        <button type="button" className="admin-tv-camara-video-main" onClick={() => setSelectedVideo(video)}>
+                                            <img src={video.thumbnailUrl || getYoutubeThumbnail(video.videoId)} alt="" />
+                                            <span><strong>{video.title}</strong><small>YouTube · {formatVideoDate(video.publishedAt)}</small></span>
+                                        </button>
+                                        <div className="admin-tv-camara-video-actions">
+                                            <a className="btn-secondary" href={`https://www.youtube.com/watch?v=${video.videoId}`} target="_blank" rel="noopener noreferrer"><LiaExternalLinkAltSolid /> Abrir</a>
+                                        </div>
+                                    </article>
+                                ))}
+                                {!loading && publicChannelVideos.length === 0 && <p>Nenhum vídeo novo encontrado. Configure o link do canal e salve para iniciar a busca.</p>}
+                            </div>
+                        </section>
+                    </>}
                     {activeTab === 'transcription' && <section className="data-card admin-tv-camara-transcription-card">
                         <div className="card-header">
                             <h3><LiaMicrophoneSolid /> Transcrever sessão</h3>
