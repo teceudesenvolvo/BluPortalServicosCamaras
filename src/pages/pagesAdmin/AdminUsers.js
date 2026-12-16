@@ -10,7 +10,8 @@ import config from '../../config';
 import { useSystemControl } from '../../contexts/SystemControlContext';
 import { fetchLegislativeCouncilors } from '../../utils/legislativeCouncilors';
 import AdminSidebar from '../../components/AdminSidebar';
-import { LiaTimesSolid, LiaSaveSolid, LiaUserEditSolid, LiaEnvelopeSolid, LiaSearchSolid, LiaFilterSolid } from "react-icons/lia";
+import { printTableReport } from '../../utils/printReport';
+import { LiaTimesSolid, LiaSaveSolid, LiaUserEditSolid, LiaEnvelopeSolid, LiaSearchSolid, LiaFilterSolid, LiaPrintSolid } from "react-icons/lia";
 
 // Modal para Edição de Usuário
 const UserEditModal = ({ user, onClose, onSave }) => {
@@ -229,6 +230,13 @@ const AdminUsersDashboard = () => {
     const BATCH_SIZE = 20; // Define o tamanho do lote
     const [currentBatchStartIndex, setCurrentBatchStartIndex] = useState(0); 
     const [showEmailModal, setShowEmailModal] = useState(false);
+    const [showUserReportModal, setShowUserReportModal] = useState(false);
+    const [reportStartDate, setReportStartDate] = useState(() => new Date().toLocaleDateString('en-CA'));
+    const [reportEndDate, setReportEndDate] = useState(() => new Date().toLocaleDateString('en-CA'));
+    const [reportTipo, setReportTipo] = useState('Todos');
+    const [reportRows, setReportRows] = useState([]);
+    const [reportLoading, setReportLoading] = useState(false);
+    const [reportError, setReportError] = useState('');
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -390,6 +398,69 @@ const AdminUsersDashboard = () => {
     const handleOpenEmailModal = () => setShowEmailModal(true);
     const handleCloseEmailModal = () => setShowEmailModal(false);
 
+    const loadUserReport = async () => {
+        if (!reportStartDate || !reportEndDate || reportEndDate < reportStartDate) {
+            setReportError('Informe um período válido para gerar o relatório.');
+            return;
+        }
+        setReportLoading(true);
+        setReportError('');
+        try {
+            const start = new Date(`${reportStartDate}T00:00:00`);
+            const endExclusive = new Date(`${reportEndDate}T00:00:00`);
+            endExclusive.setDate(endExclusive.getDate() + 1);
+            const snapshot = await getDocs(query(
+                collection(firestore, 'users'),
+                where('createdAt', '>=', start),
+                where('createdAt', '<', endExclusive),
+            ));
+            const rows = snapshot.docs
+                .map(item => ({ uid: item.id, ...item.data() }))
+                .filter(item => reportTipo === 'Todos' || (item.tipo || 'Cidadão') === reportTipo)
+                .sort((a, b) => {
+                    const dateA = a.createdAt?.toDate?.() || new Date(a.createdAt || 0);
+                    const dateB = b.createdAt?.toDate?.() || new Date(b.createdAt || 0);
+                    return dateA - dateB;
+                });
+            setReportRows(rows);
+        } catch (error) {
+            console.error('Erro ao gerar relatório de usuários:', error);
+            setReportError(error?.code === 'permission-denied'
+                ? 'Seu perfil não tem permissão para consultar os cadastros.'
+                : 'Não foi possível gerar o relatório de usuários.');
+            setReportRows([]);
+        } finally {
+            setReportLoading(false);
+        }
+    };
+
+    const generateUserReport = () => {
+        const displayDate = value => new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR');
+        const period = `Período de ${displayDate(reportStartDate)} a ${displayDate(reportEndDate)}`;
+        const typeCounts = reportRows.reduce((counts, user) => {
+            const type = user.tipo || 'Cidadão';
+            counts[type] = (counts[type] || 0) + 1;
+            return counts;
+        }, {});
+        const typeSummary = Object.entries(typeCounts)
+            .map(([type, count]) => `${type}: ${count}`)
+            .join(' · ') || 'Nenhum cadastro no período';
+
+        printTableReport({
+            title: 'Relatório de Cadastros de Usuários',
+            subtitle: `${period} | ${reportTipo === 'Todos' ? 'Todos os tipos' : reportTipo} | Total: ${reportRows.length} usuários. ${typeSummary}`,
+            columns: [
+                { label: '#', width: '5%', render: (_, index) => index + 1 },
+                { label: 'Data de cadastro', width: '15%', render: item => item.createdAt?.toDate?.().toLocaleDateString('pt-BR') || new Date(item.createdAt).toLocaleDateString('pt-BR') },
+                { label: 'Nome', width: '25%', render: item => item.name || item.nome || 'Não informado' },
+                { label: 'E-mail', width: '25%', render: item => item.email || 'Não informado' },
+                { label: 'Tipo de usuário', width: '15%', render: item => item.tipo || 'Cidadão' },
+                { label: 'Cidade / UF', width: '15%', render: item => [item.city, item.state].filter(Boolean).join(' / ') || 'Não informada' },
+            ],
+            rows: reportRows,
+        });
+    };
+
     const handleSendEmailBatch = async (subject, body) => {
         const usersToSend = filteredUsers.slice(currentBatchStartIndex, currentBatchStartIndex + BATCH_SIZE);
 
@@ -502,6 +573,9 @@ const AdminUsersDashboard = () => {
                         </button>
                     </div>
                     <div className="page-actions-bar" style={{ justifyContent: 'flex-end', padding: 0 }}>
+                        <button onClick={() => { setReportRows([]); setReportError(''); setShowUserReportModal(true); }} className="btn-secondary" disabled={loading} style={{ marginTop: '8px' }}>
+                            <LiaPrintSolid style={{ marginRight: '8px' }} /> Relatório de cadastros
+                        </button>
                         <button onClick={handleOpenEmailModal} className="btn-primary" disabled={loading} style={{ marginTop: '8px', marginLeft: '10px' }}>
                             <LiaEnvelopeSolid style={{ marginRight: '8px' }} /> Enviar E-mail para Todos
                         </button>
@@ -674,6 +748,30 @@ const AdminUsersDashboard = () => {
                     totalUsers={filteredUsers.length}
                     batchSize={BATCH_SIZE}
                 />}
+
+                {showUserReportModal && <div className="modal-overlay" onClick={() => setShowUserReportModal(false)}>
+                    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="user-report-title" onClick={event => event.stopPropagation()} style={{ maxWidth: '760px', width: '92%' }}>
+                        <div className="modal-header">
+                            <div><h3 id="user-report-title">Relatório de cadastros de usuários</h3><p>Filtre o período de criação e, se desejar, o tipo de usuário.</p></div>
+                            <button onClick={() => setShowUserReportModal(false)} className="modal-close-btn" aria-label="Fechar"><LiaTimesSolid /></button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="data-sections-grid">
+                                <label className="form-group">Data inicial<input className="form-input" type="date" value={reportStartDate} max={reportEndDate || undefined} onChange={event => setReportStartDate(event.target.value)} /></label>
+                                <label className="form-group">Data final<input className="form-input" type="date" value={reportEndDate} min={reportStartDate || undefined} onChange={event => setReportEndDate(event.target.value)} /></label>
+                                <label className="form-group">Tipo de usuário<select className="form-input" value={reportTipo} onChange={event => setReportTipo(event.target.value)}>{tiposList.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+                            </div>
+                            {reportError && <p role="alert" style={{ color: '#b42318' }}>{reportError}</p>}
+                            {reportRows.length > 0 && <div className="counter-report-preview"><span>Cadastros encontrados no período</span><strong>{reportRows.length}</strong></div>}
+                            {reportRows.length === 0 && !reportLoading && <p>Selecione o período e carregue os cadastros para visualizar o total.</p>}
+                            <div className="form-actions" style={{ justifyContent: 'flex-end', gap: '10px' }}>
+                                <button className="btn-secondary" onClick={() => setShowUserReportModal(false)}>Fechar</button>
+                                <button className="btn-secondary" disabled={reportLoading || !reportStartDate || !reportEndDate || reportEndDate < reportStartDate} onClick={loadUserReport}>{reportLoading ? 'Carregando...' : 'Carregar total'}</button>
+                                <button className="btn-primary" disabled={!reportRows.length} onClick={generateUserReport}><LiaPrintSolid /> Imprimir / Salvar PDF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>}
             </div>
         </div>
     );
