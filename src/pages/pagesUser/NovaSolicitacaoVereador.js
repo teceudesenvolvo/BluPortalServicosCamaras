@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/FirebaseAuthContext';
 import Sidebar from '../../components/Sidebar';
 import { firestore } from "../../services/firebaseApi.js";
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, getDoc } from "../../services/firebaseApi.js";
+import { appointmentDateLimitMessage, getAppointmentDateMax, getDateInputValue, isAppointmentDateTooFar } from '../../utils/appointmentDateLimit';
 
 // Ícones
 import { LiaPaperPlane, LiaArrowLeftSolid } from "react-icons/lia";
@@ -27,6 +28,8 @@ const NovaSolicitacaoVereador = () => {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
     const [loggedInUserData, setLoggedInUserData] = useState(null);
+    const today = getDateInputValue();
+    const maxAppointmentDate = getAppointmentDateMax();
 
     // Busca a lista de vereadores da coleção 'users' no Firebase
     useEffect(() => {
@@ -76,6 +79,11 @@ const NovaSolicitacaoVereador = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        if (name === 'dataPreferencial' && isAppointmentDateTooFar(value)) {
+            setFormData(prevData => ({ ...prevData, dataPreferencial: '' }));
+            setError(appointmentDateLimitMessage);
+            return;
+        }
         if (name === 'vereadorId') {
             const vereadorSelecionado = vereadores.find(v => v.uid === value);
             setFormData(prevData => ({
@@ -93,6 +101,10 @@ const NovaSolicitacaoVereador = () => {
 
         if (!formData.vereadorId || !formData.assunto || !formData.descricao) {
             setError('Por favor, selecione um vereador e preencha os campos de Assunto e Descrição.');
+            return;
+        }
+        if (isAppointmentDateTooFar(formData.dataPreferencial)) {
+            setError(appointmentDateLimitMessage);
             return;
         }
 
@@ -178,7 +190,7 @@ const NovaSolicitacaoVereador = () => {
                         <div className="form-row">
                             <div className="form-group">
                                 <label htmlFor="dataPreferencial">Data Preferencial</label>
-                                <input type="date" id="dataPreferencial" name="dataPreferencial" value={formData.dataPreferencial} onChange={handleChange} />
+                                <input type="date" id="dataPreferencial" name="dataPreferencial" min={today} max={maxAppointmentDate} value={formData.dataPreferencial} onChange={handleChange} />
                             </div>
                             <div className="form-group">
                                 <label htmlFor="horarioPreferencial">Horário Preferencial</label>

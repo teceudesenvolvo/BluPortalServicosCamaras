@@ -10,6 +10,7 @@ import Sidebar from '../../components/Sidebar';
 import config from '../../config';
 import { uploadFileToStorage, deleteFileFromStorage } from '../../utils/firebaseStorageUtils';
 import { printProtocolReceipt } from '../../utils/printReport';
+import { appointmentDateLimitMessage, getAppointmentDateMax, isAppointmentDateTooFar } from '../../utils/appointmentDateLimit';
 
 // Ícones
 import { LiaPlusSolid, LiaTimesSolid, LiaPaperPlane, LiaPaperclipSolid, LiaUploadSolid, LiaTrashAltSolid, LiaStarSolid } from "react-icons/lia";
@@ -54,7 +55,7 @@ const isValidAppointmentDate = (value) => {
         && parsed.getUTCMonth() === month - 1
         && parsed.getUTCDate() === day
         && year >= currentYear
-        && year <= currentYear + 2;
+        && !isAppointmentDateTooFar(value);
 };
 
 // Componente para Agendamento
@@ -67,6 +68,7 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const todayDate = getTodayDateInputValue();
+    const maxAppointmentDate = getAppointmentDateMax();
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -127,6 +129,13 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
         const date = e.target.value;
         setFormData({ appointmentDate: date, appointmentTime: '' });
 
+        if (isAppointmentDateTooFar(date)) {
+            setFormData({ appointmentDate: '', appointmentTime: '' });
+            setAvailableTimes([]);
+            setError(appointmentDateLimitMessage);
+            return;
+        }
+
         if (date && date < todayDate) {
             setAvailableTimes([]);
             setError('Não é possível agendar para uma data anterior a hoje.');
@@ -170,6 +179,10 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
             setError('Não é possível agendar para uma data anterior a hoje.');
             return;
         }
+        if (isAppointmentDateTooFar(formData.appointmentDate)) {
+            setError(appointmentDateLimitMessage);
+            return;
+        }
         onScheduled(solicitacaoId, formData.appointmentDate, formData.appointmentTime);
     };
 
@@ -181,7 +194,7 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
             <div className="form-row">
                 <div className="form-group">
                     <label>Data</label>
-                    <input type="date" value={formData.appointmentDate} min={todayDate} onChange={handleDateChange} className="form-input" />
+                    <input type="date" value={formData.appointmentDate} min={todayDate} max={maxAppointmentDate} onChange={handleDateChange} className="form-input" />
                 </div>
                 <div className="form-group">
                     <label>Horário</label>
@@ -568,7 +581,7 @@ const BalcaoCidadao = () => {
 
         try {
             if (!isValidAppointmentDate(date)) {
-                throw new Error('Informe uma data válida dentro dos próximos dois anos.');
+                throw new Error(appointmentDateLimitMessage);
             }
             if (date < getTodayDateInputValue()) {
                 throw new Error("Não é possível agendar para uma data anterior a hoje.");

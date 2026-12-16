@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { doc, getDoc, runTransaction, setDoc } from "../services/firebaseApi.js";
 import { LiaCalendarCheckSolid, LiaTimesSolid } from 'react-icons/lia';
 import { firestore } from "../services/firebaseApi.js";
+import { appointmentDateLimitMessage, getAppointmentDateMax, getDateInputValue, isAppointmentDateTooFar } from '../utils/appointmentDateLimit';
 
 const DAYS = [
     ['monday', 'Segunda-feira'], ['tuesday', 'Terça-feira'],
@@ -80,7 +81,8 @@ export const SectorAppointment = ({ collectionName, configCollection, request, s
     const [config, setConfig] = useState(null);
     const [blocked, setBlocked] = useState([]);
     const [error, setError] = useState('');
-    const today = new Date().toLocaleDateString('en-CA');
+    const today = getDateInputValue();
+    const maxDate = getAppointmentDateMax();
 
     useEffect(() => {
         Promise.all([
@@ -95,6 +97,9 @@ export const SectorAppointment = ({ collectionName, configCollection, request, s
     const chooseDate = async (value) => {
         setDate(value); setTime(''); setError('');
         if (!value || value < today) { setTimes([]); setError('Selecione uma data válida a partir de hoje.'); return; }
+        if (isAppointmentDateTooFar(value)) {
+            setDate(''); setTimes([]); setError(appointmentDateLimitMessage); return;
+        }
         const br = value.split('-').reverse().join('/');
         if (blocked.includes(br)) { setTimes([]); setError('Esta data não está disponível.'); return; }
         const weekday = new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
@@ -107,6 +112,7 @@ export const SectorAppointment = ({ collectionName, configCollection, request, s
 
     const confirm = async () => {
         if (!date || !time) { setError('Selecione a data e o horário.'); return; }
+        if (isAppointmentDateTooFar(date)) { setError(appointmentDateLimitMessage); return; }
         try {
             await runTransaction(firestore, async transaction => {
                 const bookedRef = doc(firestore, configCollection, 'bookedSlots');
@@ -128,7 +134,7 @@ export const SectorAppointment = ({ collectionName, configCollection, request, s
     return (
         <section className="sector-appointment-card">
             <h4><LiaCalendarCheckSolid /> Escolha seu atendimento</h4>
-            <div className="form-row"><div className="form-group"><label>Data</label><input className="form-input" type="date" min={today} value={date} onChange={event => chooseDate(event.target.value)} /></div><div className="form-group"><label>Horário</label><select className="form-input" value={time} onChange={event => setTime(event.target.value)} disabled={!times.length}><option value="">Selecione</option>{times.map(slot => <option key={slot}>{slot}</option>)}</select></div></div>
+            <div className="form-row"><div className="form-group"><label>Data</label><input className="form-input" type="date" min={today} max={maxDate} value={date} onChange={event => chooseDate(event.target.value)} /></div><div className="form-group"><label>Horário</label><select className="form-input" value={time} onChange={event => setTime(event.target.value)} disabled={!times.length}><option value="">Selecione</option>{times.map(slot => <option key={slot}>{slot}</option>)}</select></div></div>
             {error && <p className="error-message-inline">{error}</p>}
             <button className="btn-primary" type="button" onClick={confirm}>Confirmar agendamento</button>
         </section>

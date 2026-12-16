@@ -2,14 +2,18 @@ import { canAccessModule } from '../config/rolePermissions';
 import React, { useState } from 'react';
 import { doc, runTransaction } from "../services/firebaseApi.js";
 import { auth, firestore } from "../services/firebaseApi.js";
+import { getAppointmentDateMax, getDateInputValue, isAppointmentDateTooFar } from '../utils/appointmentDateLimit';
 
 export const isFutureCouncilSlot = slot => Boolean(slot?.date && slot?.time && new Date(`${slot.date}T${slot.time}:00-03:00`).getTime() > Date.now());
+const isBookableCouncilSlot = slot => isFutureCouncilSlot(slot) && !isAppointmentDateTooFar(slot.date);
 
 export default function VereadorAppointmentOffer({ request, review = false, onSaved = () => {} }) {
     const [slots, setSlots] = useState([{ date: '', time: '' }]);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const today = getDateInputValue();
+    const maxDate = getAppointmentDateMax();
     const save = async (action, slot) => {
         setBusy(true); setError('');
         try {
@@ -23,7 +27,7 @@ export default function VereadorAppointmentOffer({ request, review = false, onSa
                 if (action !== 'book') {
                     if (data.dadosSolicitacao?.vereadorId !== uid) throw new Error('Somente o vereador escolhido pode analisar este motivo.');
                     if (!['Aguardando Análise', 'Aguardando Confirmação', 'Agendamento Liberado', 'Datas Liberadas'].includes(data.status)) throw new Error('Esta solicitação já foi processada.');
-                    if (action === 'approve' && (!slots.length || slots.some(s => !isFutureCouncilSlot(s)))) throw new Error('Informe datas e horários futuros para todas as opções.');
+                    if (action === 'approve' && (!slots.length || slots.some(s => !isBookableCouncilSlot(s)))) throw new Error('Informe datas e horários futuros dentro dos próximos três meses para todas as opções.');
                     if (action === 'reject' && !reason.trim()) throw new Error('Informe o motivo da recusa.');
                     tx.update(ref, { status: action === 'approve' ? 'Agendamento Liberado' : 'Recusado', horariosOferecidos: action === 'approve' ? slots.filter((s, i) => slots.findIndex(other => other.date === s.date && other.time === s.time) === i) : [], aprovadoPor: action === 'approve' ? uid : null, analisadoPor: uid, parecerVereador: reason.trim(), analisadoEm: new Date(), ultimaAtualizacao: new Date() });
                 } else {
@@ -32,7 +36,7 @@ export default function VereadorAppointmentOffer({ request, review = false, onSa
                         const control = await tx.get(doc(firestore, 'system-control', 'portal'));
                         if (!canAccessModule(control.data() || {}, profile.data()?.tipo, auth.currentUser.email, 'recepcao', 'admin')) throw new Error('Somente o solicitante ou a recepção pode escolher o horário.');
                     }
-                    if (!['Agendamento Liberado', 'Datas Liberadas'].includes(data.status) || data.aprovadoPor !== data.dadosSolicitacao?.vereadorId || !data.horariosOferecidos?.some(s => s.date === slot.date && s.time === slot.time) || !isFutureCouncilSlot(slot)) throw new Error('Horário indisponível. Atualize a solicitação.');
+                    if (!['Agendamento Liberado', 'Datas Liberadas'].includes(data.status) || data.aprovadoPor !== data.dadosSolicitacao?.vereadorId || !data.horariosOferecidos?.some(s => s.date === slot.date && s.time === slot.time) || !isBookableCouncilSlot(slot)) throw new Error('Horário indisponível ou fora do limite de três meses. Atualize a solicitação.');
                     const slotsRef = doc(firestore, `vereadores-agenda-config/${data.dadosSolicitacao.vereadorId}/agenda/bookedSlots`);
                     const booked = await tx.get(slotsRef);
                     const times = booked.data()?.[slot.date] || [];
@@ -50,7 +54,7 @@ export default function VereadorAppointmentOffer({ request, review = false, onSa
         {review ? <>
             <p>{request.dadosSolicitacao?.descricao}</p>
             {slots.map((slot, i) => <div className="form-row" key={i} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-                <label>Data<input className="form-input" type="date" value={slot.date} onChange={e => setSlots(slots.map((s, n) => n === i ? { ...s, date: e.target.value } : s))} /></label>
+                <label>Data<input className="form-input" type="date" min={today} max={maxDate} value={slot.date} onChange={e => setSlots(slots.map((s, n) => n === i ? { ...s, date: e.target.value } : s))} /></label>
                 <label>Horário<input className="form-input" type="time" value={slot.time} onChange={e => setSlots(slots.map((s, n) => n === i ? { ...s, time: e.target.value } : s))} /></label>
                 {slots.length > 1 && <button type="button" onClick={() => setSlots(slots.filter((_, n) => n !== i))}>Remover</button>}
             </div>)}
@@ -60,8 +64,8 @@ export default function VereadorAppointmentOffer({ request, review = false, onSa
             <button className="btn-secondary" disabled={busy} onClick={() => save('reject')}>Recusar solicitação</button>
         </> : <>
             <p>{request.parecerVereador}</p>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{(request.horariosOferecidos || []).filter(isFutureCouncilSlot).map(slot => <button className="btn-primary" key={`${slot.date}-${slot.time}`} disabled={busy} onClick={() => save('book', slot)}>{slot.date.split('-').reverse().join('/')} às {slot.time}</button>)}</div>
-            {!(request.horariosOferecidos || []).some(isFutureCouncilSlot) && <p>Os horários expiraram. Solicite novas opções ao gabinete.</p>}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{(request.horariosOferecidos || []).filter(isBookableCouncilSlot).map(slot => <button className="btn-primary" key={`${slot.date}-${slot.time}`} disabled={busy} onClick={() => save('book', slot)}>{slot.date.split('-').reverse().join('/')} às {slot.time}</button>)}</div>
+            {!(request.horariosOferecidos || []).some(isBookableCouncilSlot) && <p>Não há horários disponíveis dentro dos próximos três meses. Solicite novas opções ao gabinete.</p>}
         </>}
     </section>;
 }

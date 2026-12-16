@@ -7,6 +7,7 @@ import Sidebar from '../../components/Sidebar';
 import { useAuth } from '../../contexts/FirebaseAuthContext';
 import { firestore } from "../../services/firebaseApi.js";
 import { printProtocolReceipt } from '../../utils/printReport';
+import { appointmentDateLimitMessage, getAppointmentDateMax, isAppointmentDateTooFar } from '../../utils/appointmentDateLimit';
 
 const getStatusClass = (status) => {
     switch (status) {
@@ -41,6 +42,7 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const todayDate = getTodayDateInputValue();
+    const maxAppointmentDate = getAppointmentDateMax();
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -74,6 +76,12 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
             setError('Não é possível agendar para uma data anterior a hoje.');
             return;
         }
+        if (isAppointmentDateTooFar(date)) {
+            setFormData({ appointmentDate: '', appointmentTime: '' });
+            setAvailableTimes([]);
+            setError(appointmentDateLimitMessage);
+            return;
+        }
 
         const dateBR = date ? date.split('-').reverse().join('/') : '';
         if (!availability || !date || blockedDates.includes(dateBR)) {
@@ -95,6 +103,10 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
             setError('Selecione data e horário.');
             return;
         }
+        if (isAppointmentDateTooFar(formData.appointmentDate)) {
+            setError(appointmentDateLimitMessage);
+            return;
+        }
         onScheduled(solicitacaoId, formData.appointmentDate, formData.appointmentTime);
     };
 
@@ -106,7 +118,7 @@ const AgendamentoSection = ({ solicitacaoId, onScheduled }) => {
             <div className="form-row">
                 <div className="form-group">
                     <label>Data</label>
-                    <input type="date" value={formData.appointmentDate} min={todayDate} onChange={handleDateChange} className="form-input" />
+                    <input type="date" value={formData.appointmentDate} min={todayDate} max={maxAppointmentDate} onChange={handleDateChange} className="form-input" />
                 </div>
                 <div className="form-group">
                     <label>Horário</label>
