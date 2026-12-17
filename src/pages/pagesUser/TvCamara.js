@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/FirebaseAuthContext';
 import Sidebar from '../../components/Sidebar';
@@ -9,10 +9,12 @@ import {
     LiaTvSolid,
 } from 'react-icons/lia';
 import { buildPlayerUrl, fetchTvCamaraVideos, formatVideoDate } from '../../utils/tvCamara';
+import { useSystemControl } from '../../contexts/SystemControlContext';
 
 const TvCamara = () => {
     const navigate = useNavigate();
     const { currentUser, loading: authLoading } = useAuth();
+    const { settings } = useSystemControl();
     const [videos, setVideos] = useState([]);
     const [selectedVideo, setSelectedVideo] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -20,12 +22,12 @@ const TvCamara = () => {
 
     const playerUrl = useMemo(() => buildPlayerUrl(selectedVideo?.videoId), [selectedVideo]);
 
-    const fetchVideos = async () => {
+    const fetchVideos = useCallback(async () => {
         try {
             setLoading(true);
             setError('');
 
-            const { videos: orderedVideos } = await fetchTvCamaraVideos();
+            const { videos: orderedVideos } = await fetchTvCamaraVideos(settings.externalApis);
 
             setVideos(orderedVideos);
             setSelectedVideo((currentVideo) => {
@@ -38,11 +40,11 @@ const TvCamara = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [settings.externalApis]);
 
     useEffect(() => {
         fetchVideos();
-    }, []);
+    }, [fetchVideos]);
 
     useEffect(() => {
         if (!authLoading && !currentUser) {

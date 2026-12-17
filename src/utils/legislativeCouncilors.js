@@ -1,3 +1,5 @@
+import { fetchExternalIntegration } from './externalApiAdapter';
+
 const readPath = (source, path = '') => String(path || '').split('.').filter(Boolean).reduce((value, key) => value?.[key], source);
 
 const normalizeCouncilor = (record, fields = {}) => ({
@@ -14,10 +16,20 @@ const normalizeCouncilor = (record, fields = {}) => ({
 export const fetchLegislativeCouncilors = async settings => {
   const config = settings?.integrations?.legislativeApi;
   if (!config?.enabled || !config.url) return null;
-  const response = await fetch(config.url, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`A API legislativa respondeu HTTP ${response.status}.`);
-  const payload = await response.json();
-  const source = config.responsePath ? readPath(payload, config.responsePath) : payload;
-  const records = Array.isArray(source) ? source : Array.isArray(source?.results) ? source.results : [];
-  return records.map(record => normalizeCouncilor(record, config.fields)).filter(item => item.name);
+  const fieldNames = ['id', 'userId', 'name', 'cargo', 'party', 'photo', 'email'];
+  const mappings = fieldNames.map(targetField => ({
+    targetField,
+    sourceField: config.fields?.[targetField] || '',
+    type: 'string',
+  }));
+  const result = await fetchExternalIntegration({
+    target: 'legislativeApi',
+    url: config.url,
+    responsePath: config.responsePath,
+    mappings,
+  }, { limit: 1000 });
+  return result.data.map(record => normalizeCouncilor(record, {
+    id: 'id', userId: 'userId', name: 'name', cargo: 'cargo',
+    party: 'party', photo: 'photo', email: 'email',
+  })).filter(item => item.name);
 };

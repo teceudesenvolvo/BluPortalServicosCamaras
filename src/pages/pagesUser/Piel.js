@@ -5,15 +5,29 @@ import { firestore } from "../../services/firebaseApi.js";
 import Footer from '../../components/Footer';
 import Logo from '../../assets/logo-paraipaba.png';
 import HeroBackground from '../../assets/fachada2-cm.jpg';
+import { useSystemControl } from '../../contexts/SystemControlContext';
+import { fetchExternalTargetRecords } from '../../utils/externalApiAdapter';
 
 const Piel = () => {
     const navigate = useNavigate();
     const [informativos, setInformativos] = useState([]);
     const [loading, setLoading] = useState(true);
+    const { settings } = useSystemControl();
 
     useEffect(() => {
         const fetchInformativos = async () => {
             try {
+                const external = await fetchExternalTargetRecords(settings.externalApis, 'piel');
+                if (external?.length) {
+                    setInformativos(external.map((item, index) => ({
+                        ...item,
+                        id: item.id || `external-${index}`,
+                        title: item.title || item.titulo || item.name || 'Informativo',
+                        content: item.content || item.conteudo || item.descricao || '',
+                        createdAt: item.createdAt || item.publishedAt || null,
+                    })).filter(item => item.active !== false && item.ativo !== false));
+                    return;
+                }
                 const informativosRef = collection(firestore, 'piel');
                 // Carregamos a coleção completa e ordenamos localmente.
                 // Isso evita que documentos migrados sem o campo 'createdAt' sejam ignorados pelo Firestore.
@@ -42,7 +56,7 @@ const Piel = () => {
             }
         };
         fetchInformativos();
-    }, []);
+    }, [settings.externalApis]);
 
     return (
         <div className="home-page-modern">

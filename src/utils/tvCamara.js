@@ -7,6 +7,7 @@ import {
     requestFirebaseRest,
     requestFirebaseFunction,
 } from '../services/firebaseApi';
+import { fetchExternalTargetRecords } from './externalApiAdapter';
 
 export const youtubeFunctionsRegion = String(
     process.env.REACT_APP_FIREBASE_YOUTUBE_FUNCTIONS_REGION || 'southamerica-east1',
@@ -216,9 +217,9 @@ export const fetchPublicChannelVideos = async () => {
         .filter(video => video.active !== false && video.videoId);
 };
 
-export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = [], publicVideos = []) => {
+export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = [], publicVideos = [], externalVideos = []) => {
     const byVideoId = new Map();
-    [...endpointVideos, ...publicVideos, ...manualVideos].forEach(video => {
+    [...endpointVideos, ...publicVideos, ...externalVideos, ...manualVideos].forEach(video => {
         if (!video.videoId) return;
         const existing = byVideoId.get(video.videoId);
         if (!existing) {
@@ -241,12 +242,15 @@ export const mergeTvCamaraVideos = (manualVideos = [], endpointVideos = [], publ
     ));
 };
 
-export const fetchTvCamaraVideos = async () => {
+export const fetchTvCamaraVideos = async (externalApis = []) => {
     const [manualResult, endpointResult, publicResult] = await Promise.allSettled([
         fetchManualPlaylistVideos(),
         fetchEndpointVideos(),
         fetchPublicChannelVideos(),
     ]);
+    const externalResult = await fetchExternalTargetRecords(externalApis, 'tv-camara-playlist')
+        .then(videos => ({ status: 'fulfilled', value: videos || [] }))
+        .catch(reason => ({ status: 'rejected', reason }));
     const manualVideos = manualResult.status === 'fulfilled' ? manualResult.value : [];
     const endpoint = endpointResult.status === 'fulfilled'
         ? endpointResult.value
@@ -258,9 +262,25 @@ export const fetchTvCamaraVideos = async () => {
             error: endpointResult.reason?.message || 'Falha ao carregar vídeos da função listarVideosTvCamara.',
         };
     const publicVideos = publicResult.status === 'fulfilled' ? publicResult.value : [];
+    const externalVideos = externalResult.status === 'fulfilled'
+        ? externalResult.value.map((video, index) => {
+            const rawId = video.videoId || video.youtubeUrl || video.url || video.link || '';
+            const videoId = extractYoutubeVideoId(String(rawId));
+            return {
+                ...video,
+                id: video.id || `external-${index}`,
+                videoId,
+                title: video.title || video.titulo || 'Vídeo da Câmara',
+                description: video.description || video.descricao || '',
+                thumbnailUrl: video.thumbnailUrl || video.thumbnail || (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : ''),
+                publishedAt: video.publishedAt || video.createdAt || null,
+                active: video.active !== false && video.ativo !== false,
+            };
+        }).filter(video => video.active && video.videoId)
+        : [];
 
     return {
-        videos: mergeTvCamaraVideos(manualVideos, endpoint.videos, publicVideos),
+        videos: mergeTvCamaraVideos(manualVideos, endpoint.videos, publicVideos, externalVideos),
         manualVideos,
         publicVideos,
         endpointVideos: endpoint.videos,
@@ -269,6 +289,7 @@ export const fetchTvCamaraVideos = async () => {
             manual: manualResult.status === 'rejected' ? manualResult.reason?.message : null,
             endpoint: endpointResult.status === 'rejected' ? endpointResult.reason?.message : null,
             publicVideos: publicResult.status === 'rejected' ? publicResult.reason?.message : null,
+            external: externalResult.status === 'rejected' ? externalResult.reason?.message : null,
         },
     };
 };

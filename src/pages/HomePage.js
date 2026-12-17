@@ -100,7 +100,7 @@ const HomePage = () => {
                 setTvLoading(true);
                 setTvError('');
 
-                const { videos: orderedVideos } = await fetchTvCamaraVideos();
+                const { videos: orderedVideos } = await fetchTvCamaraVideos(settings.externalApis);
 
                 if (mounted) {
                     setTvVideos(orderedVideos);
@@ -122,7 +122,7 @@ const HomePage = () => {
         return () => {
             mounted = false;
         };
-    }, []);
+    }, [settings.externalApis]);
 
     useEffect(() => {
         let mounted = true;

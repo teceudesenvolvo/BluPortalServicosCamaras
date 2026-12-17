@@ -13,6 +13,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tipo', '') in ['Admin', 'Administrador'];
     }
 
+    function isLinkedCouncillor(vereadorId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tipo', '') == 'Vereador'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('vereadorPublicoId', '') == vereadorId
+        && (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('vereadorSource', '') == 'legislativeApi'
+          || (exists(/databases/$(database)/documents/vereadores/$(vereadorId))
+            && get(/databases/$(database)/documents/vereadores/$(vereadorId)).data.get('userId', '') == request.auth.uid)
+        );
+    }
+
     function isOuvidoriaManager() {
       return request.auth != null && (
         isConfiguredRoot()
@@ -61,7 +73,20 @@ service cloud.firestore {
     // Conteúdo institucional que pode ser consumido pelo portal, aplicativo e integrações públicas.
     match /noticias/{documentId} {
       allow read: if true;
-      allow create, update, delete: if isConfiguredRoot() || isAdminProfile();
+      allow create: if isConfiguredRoot() || isAdminProfile()
+        || (request.resource.data.authorType == 'Vereador'
+          && request.resource.data.authorUserId == request.auth.uid
+          && isLinkedCouncillor(request.resource.data.vereadorId));
+      allow update: if isConfiguredRoot() || isAdminProfile()
+        || (resource.data.authorType == 'Vereador'
+          && resource.data.authorUserId == request.auth.uid
+          && resource.data.vereadorId == request.resource.data.vereadorId
+          && request.resource.data.authorUserId == request.auth.uid
+          && isLinkedCouncillor(resource.data.vereadorId));
+      allow delete: if isConfiguredRoot() || isAdminProfile()
+        || (resource.data.authorType == 'Vereador'
+          && resource.data.authorUserId == request.auth.uid
+          && isLinkedCouncillor(resource.data.vereadorId));
     }
     match /vereadores/{documentId} {
       allow read: if true;

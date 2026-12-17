@@ -48,6 +48,8 @@ export const SystemControlProvider = ({ children }) => {
         const root = document.documentElement;
         const design = settings.design || DEFAULT_CMS_SETTINGS.design;
         root.style.setProperty('--cms-primary', design.primaryColor);
+        root.style.setProperty('--cms-button', design.buttonColor || design.primaryColor);
+        root.style.setProperty('--cms-button-text', design.buttonTextColor || '#ffffff');
         root.style.setProperty('--cms-secondary', design.secondaryColor);
         root.style.setProperty('--cms-accent', design.accentColor);
         root.style.setProperty('--cms-background', design.backgroundColor);
@@ -61,6 +63,8 @@ export const SystemControlProvider = ({ children }) => {
         root.style.setProperty('--cms-dark-border', design.darkBorderColor || '#315d7d');
         root.style.setProperty('--cms-dark-input-background', design.darkInputBackgroundColor || '#102f49');
         root.style.setProperty('--cms-dark-primary', design.darkPrimaryColor || '#42a9d5');
+        root.style.setProperty('--cms-dark-button', design.darkButtonColor || design.darkPrimaryColor || '#42a9d5');
+        root.style.setProperty('--cms-dark-button-text', design.darkButtonTextColor || '#ffffff');
         root.style.setProperty('--cms-dark-accent', design.darkAccentColor || '#fbbf24');
         root.style.setProperty('--cms-radius', `${design.borderRadius}px`);
         root.style.setProperty('--cms-font', design.fontFamily);

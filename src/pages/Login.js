@@ -20,8 +20,15 @@ const LoginPage = () => {
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    // Todos os perfis iniciam pelo dashboard após a autenticação.
-    const redirectUser = useCallback(() => navigate(role && role !== 'Cidadão' ? '/admin-dashboard' : '/dashboard', { replace: true }), [navigate, role]);
+    const redirectUser = useCallback(() => {
+        const normalizedRole = String(role || '').trim().toLocaleLowerCase('pt-BR');
+        const destination = ['empresa', 'fornecedor'].includes(normalizedRole)
+            ? '/fornecedor'
+            : normalizedRole && normalizedRole !== 'cidadão'
+                ? '/admin-dashboard'
+                : '/dashboard';
+        navigate(destination, { replace: true });
+    }, [navigate, role]);
 
     // Efeito para redirecionar se o usuário já estiver logado.
     useEffect(() => {

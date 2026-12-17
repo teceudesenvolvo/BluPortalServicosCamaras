@@ -95,6 +95,8 @@ import CompanyRegistration from './pages/CompanyRegistration';
 import AdminEscolaParlamento from './pages/pagesAdmin/AdminEscolaParlamento';
 import EscolaParlamento from './pages/pagesUser/EscolaParlamento';
 import NoticiasPortal from './pages/pagesUser/NoticiasPortal';
+import VereadorComunica from './pages/pagesUser/VereadorComunica';
+import VereadorPublico from './pages/VereadorPublico';
 import MeusCursosEscola from './pages/pagesUser/MeusCursosEscola';
 import CursoEscolaPlayer from './pages/pagesUser/CursoEscolaPlayer';
 import LegislativoPublico from './pages/LegislativoPublico';
@@ -128,6 +130,8 @@ function App() {
           <Route path="/cadastro/empresa" element={<ModuleRoute surface="portal" enabledBy="contratos"><CompanyRegistration /></ModuleRoute>} />
           <Route path="/download-app" element={<DownloadApp />} />
           <Route path="/perfil" element={<Perfil />} />
+          <Route path="/vereador/comunica" element={<VereadorComunica />} />
+          <Route path="/vereador/:vereadorId" element={<VereadorPublico />} />
           <Route path="/noticia/:id" element={<NoticiaDetalhe />} />
           <Route path="/esic-publico" element={<EsicPublico />} />
           <Route path="/esic" element={<ModuleRoute surface="portal"><Esic /></ModuleRoute>} />

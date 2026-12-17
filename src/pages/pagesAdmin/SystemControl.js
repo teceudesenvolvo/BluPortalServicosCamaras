@@ -15,6 +15,8 @@ import { useSystemControl } from '../../contexts/SystemControlContext';
 import { uploadFileToStorage } from '../../utils/firebaseStorageUtils';
 import { convertImageToFavicon } from '../../utils/faviconUtils';
 import { DEFAULT_LEGISLATIVE_CONFIGURATION } from '../../services/LegislativeProcessService';
+import { JsonNode } from '../../components/ExternalApiManager';
+import { fetchExternalIntegration } from '../../utils/externalApiAdapter';
 
 const TABS = [
     { id: 'permissions', label: 'Permissões', icon: LiaShieldAltSolid },
@@ -30,8 +32,8 @@ const TABS = [
     { id: 'notifications', label: 'Notificações e e-mails', icon: LiaEnvelopeSolid },
 ];
 const TENANT_FIELDS = [['name','Nome oficial'],['shortName','Nome curto'],['slug','Identificador da câmara'],['city','Município'],['state','UF'],['portalTitle','Título do portal'],['address','Endereço'],['postalCode','CEP'],['phone','Telefone'],['email','E-mail institucional'],['website','Site institucional']];
-const DESIGN_FIELDS = [['primaryColor','Cor principal'],['secondaryColor','Cor secundária'],['accentColor','Cor de destaque'],['backgroundColor','Fundo'],['textColor','Texto']];
-const DARK_THEME_FIELDS = [['darkBackgroundColor','Fundo da página'],['darkSurfaceColor','Fundo dos cartões'],['darkRaisedSurfaceColor','Fundo de áreas destacadas'],['darkTextColor','Texto principal'],['darkStrongTextColor','Títulos e texto em destaque'],['darkMutedTextColor','Texto secundário'],['darkBorderColor','Bordas'],['darkInputBackgroundColor','Fundo dos campos'],['darkPrimaryColor','Cor dos botões e links'],['darkAccentColor','Cor de destaque']];
+const DESIGN_FIELDS = [['primaryColor','Cor principal'],['secondaryColor','Cor secundária'],['buttonColor','Fundo dos botões'],['buttonTextColor','Texto dos botões'],['accentColor','Cor de destaque'],['backgroundColor','Fundo'],['textColor','Texto']];
+const DARK_THEME_FIELDS = [['darkBackgroundColor','Fundo da página'],['darkSurfaceColor','Fundo dos cartões'],['darkRaisedSurfaceColor','Fundo de áreas destacadas'],['darkTextColor','Texto principal'],['darkStrongTextColor','Títulos e texto em destaque'],['darkMutedTextColor','Texto secundário'],['darkBorderColor','Bordas'],['darkInputBackgroundColor','Fundo dos campos'],['darkPrimaryColor','Cor principal e links'],['darkButtonColor','Fundo dos botões'],['darkButtonTextColor','Texto dos botões'],['darkAccentColor','Cor de destaque']];
 const BRAND_ASSETS = [
     ['logoUrl','Logomarca principal','Usada na página inicial, login e documentos.'],
     ['compactLogoUrl','Marca compacta','Usada no menu lateral e espaços reduzidos.'],
@@ -299,9 +301,9 @@ const SystemControl = () => {
         {activeTab === 'design' && <SettingsCard title="Design e cores" description="Personalize as cores dos temas claro e escuro do portal e do aplicativo instalado.">
             <div className="system-design-layout">
                 <div className="system-fields-grid colors">{DESIGN_FIELDS.map(([field,label]) => <label key={field} className="system-field"><span>{label} · tema claro</span><div className="system-color-field"><input type="color" value={current.design[field]} onChange={event => update('design',field,event.target.value)} /><input value={current.design[field]} onChange={event => update('design',field,event.target.value)} /></div></label>)}<Field label="Arredondamento dos componentes" type="number" value={current.design.borderRadius} onChange={value => update('design','borderRadius',Number(value))} /><Field label="Família tipográfica" value={current.design.fontFamily} onChange={value => update('design','fontFamily',value)} /></div>
-                <div className="system-theme-preview" style={{ '--preview-primary': current.design.primaryColor, '--preview-secondary': current.design.secondaryColor, '--preview-accent': current.design.accentColor, '--preview-bg': current.design.backgroundColor, '--preview-text': current.design.textColor, '--preview-radius': `${current.design.borderRadius}px` }}><span>Pré-visualização · tema claro</span><h3>{current.tenant.portalTitle}</h3><p>Identidade visual da {current.tenant.shortName}.</p><button>Botão principal</button><b>Informação em destaque</b></div>
+                <div className="system-theme-preview" style={{ '--preview-primary': current.design.primaryColor, '--preview-button': current.design.buttonColor || current.design.primaryColor, '--preview-button-text': current.design.buttonTextColor || '#ffffff', '--preview-secondary': current.design.secondaryColor, '--preview-accent': current.design.accentColor, '--preview-bg': current.design.backgroundColor, '--preview-text': current.design.textColor, '--preview-radius': `${current.design.borderRadius}px` }}><span>Pré-visualização · tema claro</span><h3>{current.tenant.portalTitle}</h3><p>Identidade visual da {current.tenant.shortName}.</p><button>Botão principal</button><b>Informação em destaque</b></div>
             </div>
-            <div className="system-dark-design-section"><div><h3>Cores do tema escuro</h3><p>Defina as cores do portal e do aplicativo instalado quando o tema escuro estiver ativo. O mesmo conjunto será aplicado nas duas versões.</p></div><div className="system-dark-design-layout"><div className="system-fields-grid colors">{DARK_THEME_FIELDS.map(([field,label]) => <label key={field} className="system-field"><span>{label}</span><div className="system-color-field"><input type="color" value={current.design[field] || '#000000'} onChange={event => update('design',field,event.target.value)} /><input value={current.design[field] || ''} onChange={event => update('design',field,event.target.value)} /></div></label>)}</div><div className="system-theme-preview is-dark-preview" style={{ '--preview-primary': current.design.darkPrimaryColor, '--preview-secondary': current.design.darkMutedTextColor, '--preview-accent': current.design.darkAccentColor, '--preview-bg': current.design.darkBackgroundColor, '--preview-text': current.design.darkTextColor, '--preview-title': current.design.darkStrongTextColor, '--preview-muted': current.design.darkMutedTextColor, '--preview-radius': `${current.design.borderRadius}px` }}><span>Pré-visualização · tema escuro no portal e app</span><h3>{current.tenant.portalTitle}</h3><p>Identidade visual da {current.tenant.shortName}.</p><button>Botão principal</button><b>Informação em destaque</b></div></div></div>
+            <div className="system-dark-design-section"><div><h3>Cores do tema escuro</h3><p>Defina as cores do portal e do aplicativo instalado quando o tema escuro estiver ativo. O mesmo conjunto será aplicado nas duas versões.</p></div><div className="system-dark-design-layout"><div className="system-fields-grid colors">{DARK_THEME_FIELDS.map(([field,label]) => <label key={field} className="system-field"><span>{label}</span><div className="system-color-field"><input type="color" value={current.design[field] || '#000000'} onChange={event => update('design',field,event.target.value)} /><input value={current.design[field] || ''} onChange={event => update('design',field,event.target.value)} /></div></label>)}</div><div className="system-theme-preview is-dark-preview" style={{ '--preview-primary': current.design.darkPrimaryColor, '--preview-button': current.design.darkButtonColor || current.design.darkPrimaryColor, '--preview-button-text': current.design.darkButtonTextColor || '#ffffff', '--preview-secondary': current.design.darkMutedTextColor, '--preview-accent': current.design.darkAccentColor, '--preview-bg': current.design.darkBackgroundColor, '--preview-text': current.design.darkTextColor, '--preview-title': current.design.darkStrongTextColor, '--preview-muted': current.design.darkMutedTextColor, '--preview-radius': `${current.design.borderRadius}px` }}><span>Pré-visualização · tema escuro no portal e app</span><h3>{current.tenant.portalTitle}</h3><p>Identidade visual da {current.tenant.shortName}.</p><button>Botão principal</button><b>Informação em destaque</b></div></div></div>
         </SettingsCard>}
 
         {activeTab === 'branding' && <SettingsCard title="Logomarca e imagens" description="Envie cada arquivo diretamente para o Firebase Storage. Limite de 5 MB por imagem."><div className="system-brand-assets">{BRAND_ASSETS.map(([field,label,description]) => <article key={field}><div className={`system-brand-thumbnail ${['loginCoverUrl', 'homeHeroUrl'].includes(field) ? 'cover' : ''}`}>{current.branding[field] ? <img src={current.branding[field]} alt={label} /> : <LiaImageSolid />}</div><div><strong>{label}</strong><span>{description}</span>{current.branding[field] && <small>Imagem carregada</small>}</div><label className="system-upload-button"><LiaUploadSolid />{uploading === field ? 'Enviando...' : current.branding[field] ? 'Substituir arquivo' : 'Selecionar arquivo'}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon" disabled={Boolean(uploading)} onChange={event => uploadBrandAsset(field,event.target.files?.[0])} /></label></article>)}</div>{uploadError && <p className="system-upload-error">{uploadError}</p>}<div className="system-fields-grid branding-meta"><Field label="Descrição acessível da logomarca" value={current.branding.logoAlt} onChange={value => update('branding','logoAlt',value)} /></div></SettingsCard>}
@@ -344,7 +346,58 @@ const PageCustomizationEditor = ({ module, value = {}, onChange, uploading, onUp
         <div className="system-page-customization-preview" style={{ '--preview-primary': value.primaryColor || '#0b5c91', '--preview-accent': value.accentColor || '#bfeaff', '--preview-text': value.textColor || '#ffffff', backgroundImage: value.imageUrl ? `linear-gradient(110deg, color-mix(in srgb, ${value.primaryColor || '#0b5c91'} 88%, transparent), rgba(9, 28, 50, .58)), url("${value.imageUrl}")` : undefined }}><span>{module.name}</span><strong>{value.title || module.name}</strong><p>{value.description || module.description}</p></div>
     </section>;
 };
-const LegislativeApiSettings = ({ value, onChange }) => { const patch = (field, next) => onChange({ ...value, [field]: next }); const patchField = (field, next) => patch('fields', { ...value.fields, [field]: next }); return <><SettingsCard title="Fonte de vereadores" description="Use SAPL ou um sistema legislativo próprio como fonte de leitura dos vereadores. O Firebase continua como contingência quando a API estiver desativada ou indisponível."><div className="system-email-status"><LiaCloudSolid /><div><strong>{value.enabled ? 'Leitura externa ativada' : 'Usando cadastro interno'}</strong><span>Não informe tokens nesta tela. APIs autenticadas devem passar por uma Cloud Function.</span></div><Switch checked={Boolean(value.enabled)} onChange={checked => patch('enabled', checked)} label="Ativar API legislativa" /></div><div className="system-fields-grid"><label className="system-field"><span>Fornecedor</span><select value={value.provider} onChange={event => patch('provider', event.target.value)}><option value="sapl">SAPL</option><option value="proprio">Sistema legislativo próprio</option></select></label><Field label="URL da lista de vereadores" type="url" value={value.url} onChange={next => patch('url', next)} /><Field label="Caminho da lista na resposta" value={value.responsePath} onChange={next => patch('responsePath', next)} placeholder="results" /></div></SettingsCard><SettingsCard title="Mapeamento de campos" description="Informe os caminhos que a API utiliza. Os valores abaixo seguem o formato mais comum do SAPL e podem ser adaptados ao sistema próprio."><div className="system-fields-grid">{[['id','Identificador externo'],['name','Nome'],['cargo','Nome parlamentar / cargo'],['party','Partido'],['photo','Foto'],['email','E-mail'],['userId','UID do usuário no portal, se existir']].map(([field, label]) => <Field key={field} label={label} value={value.fields?.[field] || ''} onChange={next => patchField(field, next)} />)}</div></SettingsCard></> };
+const LEGISLATIVE_FIELDS = [
+    ['id', 'Identificador externo'], ['name', 'Nome'],
+    ['cargo', 'Nome parlamentar / cargo'], ['party', 'Partido'],
+    ['photo', 'Foto'], ['email', 'E-mail'],
+    ['userId', 'UID do usuário no portal, se existir'],
+    ['summary', 'Biografia ou resumo'], ['materias', 'Matérias'],
+    ['comissoes', 'Comissões'],
+];
+const LegislativeApiSettings = ({ value, onChange }) => {
+    const patch = (field, next) => onChange({ ...value, [field]: next });
+    const patchField = (field, next) => patch('fields', {
+        ...(value.fields || {}), [field]: next,
+    });
+    const [selectedField, setSelectedField] = useState('name');
+    const [testState, setTestState] = useState({
+        loading: false, error: '', raw: null, sample: null, data: null,
+    });
+    const mappings = LEGISLATIVE_FIELDS.map(([targetField]) => ({
+        targetField, sourceField: value.fields?.[targetField] || '', type: 'string',
+    }));
+    const test = async () => {
+        if (!value.url) return;
+        setTestState({ loading: true, error: '', raw: null, sample: null, data: null });
+        try {
+            const result = await fetchExternalIntegration({
+                target: 'legislativeApi', url: value.url,
+                responsePath: value.responsePath, mappings,
+            }, { preview: true });
+            if (!value.responsePath && result.responsePath) {
+                patch('responsePath', result.responsePath);
+            }
+            setTestState({ loading: false, error: '', ...result });
+        } catch (error) {
+            setTestState({ loading: false, error: error.message,
+                raw: null, sample: null, data: null });
+        }
+    };
+    const selectPath = path => patchField(selectedField, path);
+    const rawJson = testState.raw === null ? '' : JSON.stringify(testState.raw, null, 2);
+    return <>
+        <SettingsCard title="Fonte de vereadores" description="Use SAPL ou um sistema legislativo próprio como fonte de leitura. O cadastro interno permanece como contingência quando a API estiver desativada ou indisponível.">
+            <div className="system-email-status"><LiaCloudSolid /><div><strong>{value.enabled ? 'Leitura externa ativada' : 'Usando cadastro interno'}</strong><span>APIs com autenticação devem ser publicadas por um proxy seguro; não informe tokens nesta tela.</span></div><Switch checked={Boolean(value.enabled)} onChange={checked => patch('enabled', checked)} label="Ativar API legislativa" /></div>
+            <div className="system-fields-grid"><label className="system-field"><span>Fornecedor</span><select value={value.provider || 'sapl'} onChange={event => patch('provider', event.target.value)}><option value="sapl">SAPL</option><option value="proprio">Sistema legislativo próprio</option></select></label><Field label="URL da lista de vereadores" type="url" value={value.url || ''} onChange={next => { patch('url', next); setTestState({ loading: false, error: '', raw: null, sample: null, data: null }); }} /><Field label="Caminho da lista na resposta" value={value.responsePath || ''} onChange={next => patch('responsePath', next)} placeholder="Detectado automaticamente ou informe, por exemplo, results" /></div>
+            <footer className="external-api-actions"><button type="button" onClick={test} disabled={!value.url || testState.loading}><LiaCloudSolid /> {testState.loading ? 'Lendo JSON...' : 'Ler / atualizar JSON'}</button><span>Informe a URL, leia a resposta e clique nos valores para mapear os campos.</span></footer>
+            {testState.error && <div className="system-firebase-validation error">{testState.error}</div>}
+            {testState.raw !== null && <div className="external-api-preview"><span>JSON recebido · selecionado: {LEGISLATIVE_FIELDS.find(([field]) => field === selectedField)?.[1]}</span><div className="external-json-viewer"><div className="external-json-sample"><h4>Amostra do primeiro registro</h4>{testState.sample && <JsonNode value={testState.sample} onSelect={selectPath} selectedPath={value.fields?.[selectedField] || ''} />}</div><details className="external-json-raw"><summary>Ver resposta JSON completa</summary><pre>{rawJson.slice(0, 200000)}</pre></details></div><div className="external-api-mapped-preview"><strong>Prévia dos campos mapeados</strong><pre>{JSON.stringify(testState.data, null, 2)}</pre></div></div>}
+        </SettingsCard>
+        <SettingsCard title="Mapeamento de campos" description="Selecione um campo de destino e clique no valor correspondente no JSON. Os caminhos também podem ser digitados manualmente.">
+            <div className="system-fields-grid">{LEGISLATIVE_FIELDS.map(([field, label]) => <label key={field} className={`system-field ${selectedField === field ? 'external-legislative-field-selected' : ''}`} onClick={() => setSelectedField(field)}><span>{label}</span><input value={value.fields?.[field] || ''} onFocus={() => setSelectedField(field)} onChange={event => patchField(field, event.target.value)} placeholder={`Caminho JSON para ${label.toLowerCase()}`} /></label>)}</div>
+        </SettingsCard>
+    </>;
+};
 const ProcurementApiSettings = ({ value, onChange }) => {
     const patch = next => onChange({ ...value, ...next });
     const patchField = (field, next) => patch({ fields: { ...value.fields, [field]: next } });

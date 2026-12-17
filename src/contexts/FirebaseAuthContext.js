@@ -17,23 +17,36 @@ export function AuthProvider({ children }) {
     const [currentUser, setCurrentUser] = useState(null);
     const [role, setRole] = useState(null);
     const [roleLoading, setRoleLoading] = useState(true);
-    useEffect(() => {
-        setRole(null);
-        if (!currentUser) { setRoleLoading(false); return undefined; }
-        setRoleLoading(true);
-        return onSnapshot(doc(firestore, 'users', currentUser.uid), snapshot => { setRole(snapshot.data()?.tipo || 'Cidadão'); setRoleLoading(false); }, () => { setRole(null); setRoleLoading(false); });
-    }, [currentUser]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // O onAuthStateChanged retorna uma função "unsubscribe"
-        const unsubscribe = onAuthStateChanged(auth, user => {
+        let unsubscribeProfile = null;
+        const unsubscribeAuth = onAuthStateChanged(auth, user => {
+            unsubscribeProfile?.();
+            unsubscribeProfile = null;
+            setRole(null);
+            setRoleLoading(Boolean(user));
             setCurrentUser(user);
             setLoading(false);
+            if (!user) {
+                setRoleLoading(false);
+                return;
+            }
+            unsubscribeProfile = onSnapshot(doc(firestore, 'users', user.uid), snapshot => {
+                const profile = snapshot.data() || {};
+                const profileRole = profile.tipo || profile.userType || profile.role;
+                setRole(profileRole === 'root' ? 'Admin' : profileRole || 'Cidadão');
+                setRoleLoading(false);
+            }, () => {
+                setRole('Cidadão');
+                setRoleLoading(false);
+            });
         });
 
-        // Limpa o listener quando o componente é desmontado
-        return unsubscribe;
+        return () => {
+            unsubscribeProfile?.();
+            unsubscribeAuth();
+        };
     }, []);
 
     const value = useMemo(() => ({

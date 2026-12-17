@@ -3,14 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import { collection, getDocs, query, where, orderBy, limit } from "../services/firebaseApi.js";
 import { firestore } from "../services/firebaseApi.js";
 import { LiaImageSolid, LiaCalendarSolid } from 'react-icons/lia';
+import { useSystemControl } from '../contexts/SystemControlContext';
+import { fetchExternalTargetRecords } from '../utils/externalApiAdapter';
 
 const NoticiasSlider = () => {
     const [noticias, setNoticias] = useState([]);
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
+    const { settings } = useSystemControl();
 
     useEffect(() => {
         const fetchNoticias = async () => {
+            try {
+                const external = await fetchExternalTargetRecords(settings.externalApis, 'noticias');
+                if (external?.length) {
+                    setNoticias(external.map((item, index) => ({
+                        ...item,
+                        __external: true,
+                        id: item.id || `external-${index}`,
+                        titulo: item.titulo || item.title || 'Notícia',
+                        subtitulo: item.subtitulo || item.resumo || item.description || '',
+                        capaUrl: item.capaUrl || item.imagemUrl || item.image || '',
+                        createdAt: item.createdAt || item.publishedAt || null,
+                        status: item.status || 'Publicado',
+                    })).filter(item => item.status === 'Publicado' || item.status === 'published').slice(0, 4));
+                    return;
+                }
+            } catch (error) {
+                console.warn('Falha na API externa de notícias; usando cadastro interno.', error);
+            }
             const noticiasRef = collection(firestore, 'noticias');
             try {
                 const q = query(
@@ -40,7 +61,7 @@ const NoticiasSlider = () => {
             }
         };
         fetchNoticias();
-    }, []);
+    }, [settings.externalApis]);
 
     if (loading) return <div style={{ height: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Carregando notícias...</div>;
     if (noticias.length === 0) return null;
@@ -53,7 +74,9 @@ const NoticiasSlider = () => {
                     <article
                         key={noticia.id}
                         className="noticia-card-home"
-                        onClick={() => navigate(`/noticia/${noticia.id}`)}
+                        onClick={() => noticia.__external
+                            ? navigate('/noticias', { state: { selectedNews: noticia } })
+                            : navigate(`/noticia/${noticia.id}`)}
                     >
                         <div className="noticia-card-image">
                             {noticia.capaUrl ? (

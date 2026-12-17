@@ -31,6 +31,34 @@ const getBirthMonthDay = (value) => {
     return String(value).slice(5);
 };
 
+const PROFILE_COMPLETION_FIELDS = [
+    'name', 'email', 'phone', 'cpf', 'estadoCivil', 'dataNascimento', 'sexo',
+    'cep', 'address', 'numero', 'complemento', 'neighborhood', 'city', 'state', 'avatar',
+];
+
+const getProfileCompletion = (profile = {}) => {
+    const values = {
+        ...profile,
+        name: profile.name || profile.nome,
+        email: profile.email,
+        phone: profile.phone || profile.telefone,
+        address: profile.address || profile.endereco,
+        neighborhood: profile.neighborhood || profile.bairro,
+        state: profile.state || profile.uf,
+        avatar: profile.avatarUrl || profile.avatarBase64 || profile.avatarUri,
+    };
+    const completed = PROFILE_COMPLETION_FIELDS.filter((field) =>
+        values[field] !== undefined && values[field] !== null && String(values[field]).trim() !== ''
+    ).length;
+    return Math.round((completed / PROFILE_COMPLETION_FIELDS.length) * 100);
+};
+
+const getProfileLevel = (completion) => completion >= 80
+    ? { name: 'Ouro', color: '#f4bd3d' }
+    : completion >= 50
+        ? { name: 'Prata', color: '#c5d0dc' }
+        : { name: 'Bronze', color: '#cd8b59' };
+
 // *******************
 // Componente Principal: Perfil
 // *******************
@@ -190,6 +218,9 @@ const Perfil = () => {
         navigate(path);
     };
 
+    const profileCompletion = getProfileCompletion(profileData || {});
+    const profileLevel = getProfileLevel(profileCompletion);
+
     const getAvatarSrc = (avatarBase64) => {
         if (!avatarBase64) return null;
         if (avatarBase64.startsWith('http')) return avatarBase64; // Já é uma URL migrada/nova!
@@ -305,6 +336,17 @@ const Perfil = () => {
                             </button>
                         </div>
 
+                        <section aria-label="Nível da conta" style={{ margin: '14px 0', padding: '14px 16px', borderRadius: '14px', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
+                                <strong style={{ color: '#10243e', fontSize: '14px' }}>Nível {profileLevel.name}</strong>
+                                <span style={{ color: '#64748b', fontSize: '13px', fontWeight: 700 }}>{profileCompletion}% preenchido</span>
+                            </div>
+                            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={profileCompletion} aria-label="Completude do perfil" style={{ height: '7px', borderRadius: '999px', overflow: 'hidden', background: '#e2e8f0' }}>
+                                <div style={{ width: `${profileCompletion}%`, height: '100%', borderRadius: '999px', background: profileLevel.color, transition: 'width 180ms ease' }} />
+                            </div>
+                            <small style={{ display: 'block', marginTop: '7px', color: '#64748b' }}>Complete seus dados para avançar de nível.</small>
+                        </section>
+
                         <section className="profile-quick-grid">
                             <article>
                                 <LiaEnvelopeSolid size={22} />
@@ -369,6 +411,12 @@ const Perfil = () => {
 
                         {/* Ações do Perfil */}
                         <div className="profile-actions">
+                            {profileData.tipo === 'Vereador' && (
+                                <button className="btn-primary" onClick={() => navigate('/vereador/comunica')}>
+                                    <LiaEditSolid size={18} style={{ marginRight: '8px' }} />
+                                    Minhas notícias
+                                </button>
+                            )}
                             <button className="btn-alter-pass" onClick={handlePasswordChange}>
                                 <LiaLockSolid size={18} style={{ marginRight: '8px' }} />
                                 Alterar Senha

@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Splide, SplideSlide } from '@splidejs/react-splide';
 import { collection, getDocs, query, orderBy } from "../services/firebaseApi.js";
 import { firestore } from "../services/firebaseApi.js";
 import { LiaArrowRightSolid, LiaUser, LiaUsersSolid } from 'react-icons/lia';
 import { useSystemControl } from '../contexts/SystemControlContext';
 import { fetchLegislativeCouncilors } from '../utils/legislativeCouncilors';
+import { fetchExternalTargetRecords } from '../utils/externalApiAdapter';
 
 // Componente: Card do Vereador (agora parte deste módulo)
-const VereadorCard = ({ nome, nomeParlamentar, foto }) => (
-    <div className="vereador-card">
+const VereadorCard = ({ nome, nomeParlamentar, foto, onClick }) => (
+    <div className="vereador-card" role="link" tabIndex={0} onClick={onClick} onKeyDown={event => event.key === 'Enter' && onClick()} style={{ cursor: 'pointer' }}>
         <div className="vereador-foto-container">
             {foto ? (
                 <img src={foto} alt={`Foto de ${nome}`} className="vereador-foto" />
@@ -38,6 +40,7 @@ const getAvatarSrc = (src) => {
 
 // Componente: Slider dos Vereadores
 const VereadoresSlider = () => {
+    const navigate = useNavigate();
     const { settings } = useSystemControl();
     const [vereadores, setVereadores] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -49,6 +52,17 @@ const VereadoresSlider = () => {
             setError(null);
 
             try {
+                const external = await fetchExternalTargetRecords(settings.externalApis, 'vereadores');
+                if (external?.length) {
+                    setVereadores(external.map((item, index) => ({
+                        ...item,
+                        id: item.id || `external-${index}`,
+                        name: item.name || item.nome || item.nomeParlamentar || '',
+                        cargo: item.cargo || item.nomeParlamentar || item.tipo || 'Vereador(a)',
+                        avatarUrl: item.avatarUrl || item.foto || item.photo || '',
+                    })).filter(item => item.name));
+                    return;
+                }
                 const externalCouncilors = await fetchLegislativeCouncilors(settings);
                 if (externalCouncilors) {
                     setVereadores(externalCouncilors);
@@ -127,6 +141,7 @@ const VereadoresSlider = () => {
                             nome={v.name} // Campo 'name' do Firebase
                             nomeParlamentar={v.cargo} // Campo 'tipo' (será 'Vereador')
                             foto={getAvatarSrc(v.avatarUrl || v.avatarBase64)} // Prioriza a URL do Storage
+                            onClick={() => navigate(`/vereador/${encodeURIComponent(v.id)}`)}
                         />
                     </SplideSlide>
                 ))}

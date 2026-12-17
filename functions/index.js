@@ -1051,6 +1051,138 @@ function applyCors(res) {
   Object.entries(corsHeaders).forEach(([key, value]) => res.set(key, value));
 }
 
+const PUBLIC_EXTERNAL_API_TARGETS = new Set([
+  "noticias",
+  "vereadores",
+  "legislativeApi",
+  "piel",
+  "tv-camara-playlist",
+]);
+const externalApiProxyCache = new Map();
+
+/**
+ * Reads a configured public external API server-side, avoiding browser CORS.
+ */
+exports.externalApiProxy = onRequest(async (req, res) => {
+  applyCors(res);
+  res.set("Access-Control-Expose-Headers", "X-External-API-URL");
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "GET") {
+    return res.status(405).json({error: "Method Not Allowed"});
+  }
+
+  const target = String(req.query?.target || "").trim();
+  if (!PUBLIC_EXTERNAL_API_TARGETS.has(target)) {
+    return res.status(400).json({error: "Destino de API inválido."});
+  }
+
+  try {
+    const preview = req.query?.preview === "1";
+    let integration;
+    if (preview) {
+      await requireAdminUser(req);
+      integration = {
+        target,
+        url: String(req.query?.url || "").trim(),
+      };
+      if (!integration.url || integration.url.length > 4096) {
+        return res.status(400).json({
+          error: "Informe uma URL válida para testar.",
+        });
+      }
+    } else {
+      const snapshot = await admin.firestore()
+          .collection("system-control").doc("portal").get();
+      const portal = snapshot.data() || {};
+      integration = target === "legislativeApi" ?
+        portal.integrations?.legislativeApi?.enabled === true ?
+          portal.integrations.legislativeApi : null :
+        (portal.externalApis || []).find((item) =>
+          item?.active !== false && item.target === target && item.url,
+        );
+      if (!integration) {
+        return res.status(404).json({
+          error: "Integração ativa não encontrada. Salve e tente novamente.",
+        });
+      }
+    }
+
+    const apiUrl = new URL(String(integration.url).trim());
+    const hostname = apiUrl.hostname.toLowerCase();
+    const blockedHost = hostname === "localhost" ||
+      hostname.endsWith(".localhost") || hostname.endsWith(".local") ||
+      hostname.endsWith(".internal") ||
+      hostname === "metadata.google.internal" ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":");
+    if (apiUrl.protocol !== "https:" || apiUrl.username ||
+        apiUrl.password || blockedHost) {
+      return res.status(400).json({
+        error: "Use uma URL HTTPS pública, sem credenciais embutidas.",
+      });
+    }
+
+    const cacheKey = `${target}:${apiUrl.toString()}`;
+    const cached = preview ? null : externalApiProxyCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.set("X-External-API-URL", apiUrl.toString());
+      res.set("Cache-Control", "public, max-age=60, s-maxage=60");
+      return res.status(200).json(cached.payload);
+    }
+
+    const upstream = await fetch(apiUrl, {
+      headers: {Accept: "application/json"},
+      redirect: "manual",
+      signal: AbortSignal.timeout(12000),
+    });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return res.status(502).json({
+        error: "A API redirecionou. Informe a URL final HTTPS.",
+      });
+    }
+    if (!upstream.ok) {
+      return res.status(502).json({
+        error: `A API externa respondeu HTTP ${upstream.status}.`,
+      });
+    }
+
+    const body = await upstream.text();
+    if (Buffer.byteLength(body, "utf8") > 2 * 1024 * 1024) {
+      return res.status(502).json({
+        error: "A resposta da API excede o limite de 2 MB.",
+      });
+    }
+    let payload;
+    try {
+      payload = JSON.parse(body);
+    } catch (error) {
+      return res.status(502).json({
+        error: "A resposta da API não contém JSON válido.",
+      });
+    }
+
+    res.set("X-External-API-URL", apiUrl.toString());
+    res.set("Cache-Control", "public, max-age=60, s-maxage=60");
+    if (!preview && externalApiProxyCache.size >= 20) {
+      externalApiProxyCache.delete(externalApiProxyCache.keys().next().value);
+    }
+    if (!preview) {
+      externalApiProxyCache.set(cacheKey, {
+        payload,
+        expiresAt: Date.now() + 60 * 1000,
+      });
+    }
+    if (preview) res.set("Cache-Control", "no-store");
+    return res.status(200).json(payload);
+  } catch (error) {
+    console.error("Falha no proxy de API externa:", error);
+    return res.status(error.status || 502).json({
+      error: error.name === "TimeoutError" ?
+        "A API externa demorou para responder." :
+        error.message || "Não foi possível consultar a API externa.",
+    });
+  }
+});
+
 /**
  * Returns the Secret Manager client singleton.
  * @return {SecretManagerServiceClient} Secret Manager client
@@ -1181,7 +1313,7 @@ async function requireAdminUser(req) {
       Array.isArray(systemControlSnap.data()?.security?.rootEmails) ?
     systemControlSnap.data().security.rootEmails
         .map((email) => String(email).trim().toLowerCase()) : [];
-  const allowed = userData.tipo === "Admin" ||
+  const allowed = ["Admin", "Administrador"].includes(userData.tipo) ||
       rootEmails.includes(String(decodedToken.email || "").toLowerCase());
 
   if (!allowed) {

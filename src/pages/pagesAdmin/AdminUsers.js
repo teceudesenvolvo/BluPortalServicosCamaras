@@ -374,7 +374,16 @@ const AdminUsersDashboard = () => {
             } : updatedData;
             const batch = writeBatch(firestore);
             batch.update(userRef, profileData);
-            if (updatedData.tipo === 'Vereador' && !isExternalVereador) batch.update(doc(firestore, 'vereadores', updatedData.vereadorPublicoId), { userId, emailUsuario: updatedData.email, atualizadoEm: serverTimestamp() });
+            const previousVereadorId = selectedUser?.vereadorPublicoId || selectedUser?.vereadorExternoId;
+            if (selectedUser?.tipo === 'Vereador' && updatedData.tipo !== 'Vereador' && previousVereadorId && selectedUser.vereadorSource !== 'legislativeApi') {
+                batch.update(doc(firestore, 'vereadores', previousVereadorId), { userId: '', emailUsuario: '', atualizadoEm: serverTimestamp() });
+            }
+            if (updatedData.tipo === 'Vereador' && !isExternalVereador) {
+                if (previousVereadorId && previousVereadorId !== updatedData.vereadorPublicoId) {
+                    batch.update(doc(firestore, 'vereadores', previousVereadorId), { userId: '', emailUsuario: '', atualizadoEm: serverTimestamp() });
+                }
+                batch.update(doc(firestore, 'vereadores', updatedData.vereadorPublicoId), { userId, emailUsuario: updatedData.email, atualizadoEm: serverTimestamp() });
+            }
             if (updatedData.tipo === 'Assessor') batch.set(doc(firestore, 'gabinetes-equipe', `${updatedData.gabineteId}_${userId}`), { gabineteId: updatedData.gabineteId, vereadorId: updatedData.gabineteId, userId, email: updatedData.email, nome: updatedData.name || updatedData.email, nivelAcesso: updatedData.nivelAcessoGabinete || 'operacional', ativo: true, criadoEm: serverTimestamp() }, { merge: true });
             await batch.commit();
             // A alteração de perfil não deve ser considerada falha caso a
