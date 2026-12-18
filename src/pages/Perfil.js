@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 // Importações do Firebase
-import { doc, getDoc, updateDoc } from "../services/firebaseApi.js";
+import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from "../services/firebaseApi.js";
 import { signOut, sendPasswordResetEmail } from "../services/firebaseApi.js";
 import { useAuth } from '../contexts/FirebaseAuthContext';
 import { auth, firestore } from "../services/firebaseApi.js";
@@ -15,7 +15,8 @@ import { uploadFileToStorage } from '../utils/firebaseStorageUtils'; // Novo imp
 import {
     LiaUser, LiaLongArrowAltUpSolid, LiaLockSolid, LiaEditSolid,
     LiaEnvelopeSolid, LiaPhoneSolid, LiaIdCardSolid, LiaMapMarkedAltSolid,
-    LiaSaveSolid, LiaTimesSolid, LiaCameraSolid
+    LiaSaveSolid, LiaTimesSolid, LiaCameraSolid, LiaUserFriendsSolid,
+    LiaHeartSolid, LiaArrowRightSolid
 } from "react-icons/lia";
 
 const ESTADO_CIVIL_OPTIONS = [
@@ -68,6 +69,7 @@ const Perfil = () => {
 
     // ESTADOS LOCAIS
     const [profileData, setProfileData] = useState(null); // Dados do Perfil
+    const [beneficiaries, setBeneficiaries] = useState([]);
     const [editableProfileData, setEditableProfileData] = useState(null); // Dados para edição
     const [loadingProfile, setLoadingProfile] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
@@ -117,6 +119,28 @@ const Perfil = () => {
     useEffect(() => {
         fetchProfileData();
     }, [fetchProfileData]);
+
+    useEffect(() => {
+        if (!userAuth?.uid) {
+            setBeneficiaries([]);
+            return undefined;
+        }
+        const beneficiariesQuery = query(
+            collection(firestore, 'balcao'),
+            where('userId', '==', userAuth.uid),
+        );
+        return onSnapshot(beneficiariesQuery, snapshot => {
+            const list = snapshot.docs
+                .map(item => ({ id: item.id, ...item.data() }))
+                .filter(item => item.type === 'beneficiario'
+                    && (!item.flavorId || item.flavorId === config.flavorId))
+                .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+            setBeneficiaries(list);
+        }, snapshotError => {
+            console.error('Erro ao carregar beneficiários do perfil:', snapshotError);
+            setBeneficiaries([]);
+        });
+    }, [userAuth?.uid]);
 
 
     // Funções de Ação (Apenas logs no mock)
@@ -378,35 +402,40 @@ const Perfil = () => {
                             </article>
                         </section>
 
-                        {/* Dados Detalhados */}
-                        <div className="data-sections-grid">
-                            {/* Seção Dados Pessoais */}
-                            <div className="data-card">
-                                <div className="card-header">
-                                    <h3>Dados Pessoais</h3>
+                        <div className="profile-overview-grid">
+                            <section className="profile-overview-card profile-personal-card">
+                                <div className="profile-overview-heading">
+                                    <span className="profile-overview-icon"><LiaUser /></span>
+                                    <div><small>MINHA CONTA</small><h2>Dados pessoais</h2></div>
+                                    <button type="button" className="profile-overview-action" onClick={handleEdit}><LiaEditSolid /> Editar</button>
                                 </div>
-                                <div className="data-item"><strong>Nome:</strong><span>{profileData.name || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Email:</strong><span>{profileData.email || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Telefone:</strong><span>{profileData.phone || 'N/A'}</span></div>
-                                <div className="data-item"><strong>CPF:</strong><span>{profileData.cpf || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Estado Civil:</strong><span>{profileData.estadoCivil || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Data de Nascimento:</strong><span>{profileData.dataNascimento || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Sexo:</strong><span>{profileData.sexo || 'N/A'}</span></div>
-                            </div>
-
-                            {/* Seção Endereço */}
-                            <div className="data-card">
-                                <div className="card-header">
-                                    <h3>Endereço</h3>
+                                <div className="profile-overview-fields">
+                                    <div><small>Nome</small><strong>{profileData.name || 'Não informado'}</strong></div>
+                                    <div><small>E-mail</small><strong>{profileData.email || 'Não informado'}</strong></div>
+                                    <div><small>Telefone</small><strong>{profileData.phone || 'Não informado'}</strong></div>
+                                    <div><small>CPF</small><strong>{profileData.cpf || 'Não informado'}</strong></div>
+                                    <div><small>Endereço</small><strong>{[profileData.address || profileData.endereco, profileData.numero, profileData.complemento].filter(Boolean).join(', ') || 'Não informado'}</strong></div>
+                                    <div><small>Localidade</small><strong>{[profileData.neighborhood || profileData.bairro, profileData.city, profileData.state || profileData.uf, profileData.cep].filter(Boolean).join(' · ') || 'Não informada'}</strong></div>
                                 </div>
-                                <div className="data-item"><strong>CEP:</strong><span>{profileData.cep || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Endereço:</strong><span>{profileData.address || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Número:</strong><span>{profileData.numero || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Complemento:</strong><span>{profileData.complemento || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Bairro:</strong><span>{profileData.neighborhood || 'N/A'}</span></div>
-                                <div className="data-item"><strong>Cidade:</strong><span>{profileData.city || 'N/A'}</span></div>
-                                <div className="data-item"><strong>UF:</strong><span>{profileData.state || 'N/A'}</span></div>
-                            </div>
+                            </section>
+                            <section className="profile-overview-card profile-beneficiaries-card">
+                                <div className="profile-overview-heading">
+                                    <span className="profile-overview-icon beneficiary"><LiaHeartSolid /></span>
+                                    <div><small>BALCÃO DO CIDADÃO</small><h2>Beneficiários</h2></div>
+                                    <span className="profile-beneficiary-count">{beneficiaries.length}</span>
+                                </div>
+                                <p className="profile-overview-description">Pessoas cadastradas para receber atendimento em seu nome.</p>
+                                {beneficiaries.length ? <div className="profile-beneficiary-list">
+                                    {beneficiaries.slice(0, 4).map(item => <article key={item.id}>
+                                        <span className="profile-beneficiary-avatar"><LiaUserFriendsSolid /></span>
+                                        <div><strong>{item.name || 'Beneficiário'}</strong><small>{[item.parentesco, item.cpf].filter(Boolean).join(' · ') || 'Dados cadastrados no Balcão'}</small></div>
+                                    </article>)}
+                                    {beneficiaries.length > 4 && <small className="profile-beneficiary-more">e mais {beneficiaries.length - 4} pessoa(s)</small>}
+                                </div> : <div className="profile-beneficiary-empty"><LiaHeartSolid /><span>Nenhum beneficiário cadastrado ainda.</span></div>}
+                                <button type="button" className="profile-beneficiary-link" onClick={() => navigate('/balcao')}>
+                                    Acessar Balcão do Cidadão <LiaArrowRightSolid />
+                                </button>
+                            </section>
                         </div>
 
                         {/* Ações do Perfil */}

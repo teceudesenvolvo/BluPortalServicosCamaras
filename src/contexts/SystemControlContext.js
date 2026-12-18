@@ -54,6 +54,8 @@ export const SystemControlProvider = ({ children }) => {
         root.style.setProperty('--cms-accent', design.accentColor);
         root.style.setProperty('--cms-background', design.backgroundColor);
         root.style.setProperty('--cms-text', design.textColor);
+        root.style.setProperty('--cms-strong-text', design.strongTextColor || '#10233f');
+        root.style.setProperty('--cms-muted-text', design.mutedTextColor || design.textColor || '#64748b');
         root.style.setProperty('--cms-dark-background', design.darkBackgroundColor || '#071827');
         root.style.setProperty('--cms-dark-surface', design.darkSurfaceColor || '#133450');
         root.style.setProperty('--cms-dark-raised-surface', design.darkRaisedSurfaceColor || '#143957');
